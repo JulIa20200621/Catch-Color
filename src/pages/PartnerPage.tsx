@@ -932,7 +932,7 @@ export default function PartnerPage() {
                 <span className="w-6 shrink-0 text-center text-[13px]">
                   {i < 3 ? MEDALS[i] : <span className="font-round text-[11px] font-semibold opacity-50">{i + 1}</span>}
                 </span>
-                <span className={`shrink-0 rounded-full ${r.isMe ? 'ring-2 ring-[#8ac68a]' : ''}`}>
+                <span className={`flex h-9 w-9 shrink-0 overflow-hidden rounded-full ${r.isMe ? 'ring-2 ring-[#8ac68a]' : ''}`}>
                   <Avatar name={r.name} emoji={r.avatar} size="h-9 w-9 text-base" userId={r.id} onOpenProfile={(id) => { setRankingOpen(false); openProfile(id); }} />
                 </span>
                 <div className="min-w-0 flex-1">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Settings, ChevronRight, History, Trash2 } from 'lucide-react';
+import { Settings, ChevronRight, History, Trash2, UserRound, Camera, UsersRound, ShieldCheck, Database } from 'lucide-react';
 import { Card, Title, Drawer, Switch, Button, Input, Notification, Divider } from 'animal-island-ui';
 import { COLORS } from '@/data/colors';
 import AchievementsSection from '@/components/AchievementsSection';
@@ -26,6 +26,7 @@ const SHOOT_MODES = [
 
 export default function ProfilePage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<'profile' | 'camera' | 'partner' | 'privacy' | 'data' | null>(null);
   const [calmMode, setCalmMode] = useState(true);
   const [mood, setMood] = useState<number | null>(null);
   const [moodHistoryOpen, setMoodHistoryOpen] = useState(false);
@@ -136,7 +137,7 @@ export default function ProfilePage() {
       <div className="flex justify-end">
         <motion.button
           whileTap={{ scale: 0.85, rotate: 40 }}
-          onClick={() => setSettingsOpen(true)}
+          onClick={() => { setSettingsSection(null); setSettingsOpen(true); }}
           className="flex h-9 w-9 items-center justify-center rounded-full text-[#b4a88e]"
         >
           <Settings size={19} strokeWidth={1.5} />
@@ -271,12 +272,29 @@ export default function ProfilePage() {
         placement="bottom"
         height="75%"
         className="phone-drawer"
-        title="设置"
-        onClose={() => setSettingsOpen(false)}
+        title={settingsSection === null ? '设置' : ({ profile: '个人资料', camera: '拍摄与心情', partner: '伙伴与榜单', privacy: '主页隐私', data: '数据与账号' }[settingsSection])}
+        onClose={() => settingsSection ? setSettingsSection(null) : setSettingsOpen(false)}
       >
         <div className="space-y-5 pb-8">
+          {settingsSection === null && (
+            <div className="space-y-2">
+              {[
+                { key: 'profile' as const, label: '个人资料', desc: '头像、昵称与账号信息', Icon: UserRound },
+                { key: 'camera' as const, label: '拍摄与心情', desc: '拍摄想法与心情打卡', Icon: Camera },
+                { key: 'partner' as const, label: '伙伴与榜单', desc: '散步状态与默认榜单', Icon: UsersRound },
+                { key: 'privacy' as const, label: '主页隐私', desc: '管理他人可见的主页内容', Icon: ShieldCheck },
+                { key: 'data' as const, label: '数据与账号', desc: '回收站、通知、退出登录', Icon: Database },
+              ].map(({ key, label, desc, Icon }) => (
+                <button key={key} onClick={() => setSettingsSection(key)} className="flex w-full items-center gap-3 rounded-2xl bg-white/60 px-4 py-3.5 text-left">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f1eee5] text-[#7c81d8]"><Icon size={18} /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold text-[#3b3b3e]">{label}</span><span className="mt-0.5 block text-[10px] font-medium text-[#9d9da2]">{desc}</span></span>
+                  <ChevronRight size={16} className="shrink-0 text-[#9d9da2]" />
+                </button>
+              ))}
+            </div>
+          )}
           {/* 编辑资料 */}
-          <div>
+          <div className={settingsSection === 'profile' ? '' : 'hidden'}>
             <p className="font-round text-[12px] font-semibold opacity-70">我的资料</p>
             {!editOpen ? (
               <button
@@ -331,7 +349,7 @@ export default function ProfilePage() {
           </div>
 
           {/* 账号信息 */}
-          <div>
+          <div className={settingsSection === 'profile' ? '' : 'hidden'}>
             <p className="font-round text-[12px] font-semibold opacity-70">账号信息</p>
             <div className="mt-2 divide-y divide-black/5 rounded-2xl bg-white/60 px-4">
               <div className="flex items-center justify-between py-3">
@@ -346,7 +364,7 @@ export default function ProfilePage() {
           </div>
 
           {/* 数据管理：回收站 */}
-          <div>
+          <div className={settingsSection === 'data' ? '' : 'hidden'}>
             <p className="font-round text-[12px] font-semibold opacity-70">数据管理</p>
             <button
               onClick={() => {
@@ -365,10 +383,11 @@ export default function ProfilePage() {
             </button>
           </div>
 
-          <Divider />
+          <div className={settingsSection === 'camera' ? '' : 'hidden'}>
+            <Divider />
 
           {/* 压力改善模式 */}
-          <div className="flex items-center justify-between">
+          <div className="mt-5 flex items-center justify-between">
             <div>
               <p className="text-[12px] font-semibold">压力改善模式</p>
               <p className="mt-0.5 text-[10px] font-medium opacity-60">开启后，每天散步结束都会问问你的心情</p>
@@ -398,8 +417,10 @@ export default function ProfilePage() {
             </div>
           </div>
 
+          </div>
+
           {/* 伙伴页设置 */}
-          <div>
+          <div className={settingsSection === 'partner' ? '' : 'hidden'}>
             <p className="font-round text-[12px] font-semibold opacity-70">伙伴页</p>
             <div className="mt-2 space-y-3 rounded-2xl bg-white/60 px-4 py-3">
               <div className="flex items-center justify-between">
@@ -445,7 +466,7 @@ export default function ProfilePage() {
           </div>
 
           {/* 主页可见性设置 */}
-          <div>
+          <div className={settingsSection === 'privacy' ? '' : 'hidden'}>
             <p className="font-round text-[12px] font-semibold opacity-70">主页可见性</p>
             <p className="mt-0.5 text-[10px] font-medium opacity-50">别人查看你的主页时，可以看到哪些内容</p>
             <div className="mt-2 divide-y divide-black/5 rounded-2xl bg-white/60 px-4">
@@ -470,7 +491,7 @@ export default function ProfilePage() {
           </div>
 
           {/* 其他 */}
-          <div className="divide-y divide-black/5 rounded-2xl bg-white/60 px-4">
+          <div className={`divide-y divide-black/5 rounded-2xl bg-white/60 px-4 ${settingsSection === 'data' ? '' : 'hidden'}`}>
             {['消息通知', '隐私', '关于 Color Catch', '退出登录'].map((item) => (
               <button
                 key={item}
@@ -487,7 +508,7 @@ export default function ProfilePage() {
             ))}
           </div>
 
-          <p className="text-center text-[10px] font-medium text-[#b4a88e]">Color Catch · 原型 v0.4</p>
+          <p className={`text-center text-[10px] font-medium text-[#b4a88e] ${settingsSection === 'data' ? '' : 'hidden'}`}>Color Catch · 原型 v0.4</p>
         </div>
       </Drawer>
 
