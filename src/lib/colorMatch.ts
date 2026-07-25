@@ -90,7 +90,8 @@ export function captureVideoFrame(video: HTMLVideoElement, zoom = 1): CapturedFr
   const cropY = (vh - cropH) / 2;
 
   const canvas = document.createElement('canvas');
-  const MAX_W = 480;
+  // 保留取景器裁剪后的原始尺寸（最高 1280px 宽），避免相册大图被 480px 缩略尺寸放大后发糊。
+  const MAX_W = 1280;
   const scale = Math.min(1, MAX_W / cropW);
   canvas.width = Math.round(cropW * scale);
   canvas.height = Math.round(cropH * scale);
@@ -98,7 +99,7 @@ export function captureVideoFrame(video: HTMLVideoElement, zoom = 1): CapturedFr
   if (!ctx) return null;
   ctx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
 
-  const image = canvas.toDataURL('image/jpeg', 0.72);
+  const image = canvas.toDataURL('image/jpeg', 0.9);
 
   const rw = Math.round(canvas.width * 0.5);
   const rh = Math.round(canvas.height * 0.5);
