@@ -108,3 +108,13 @@
     margin-left: -195px;
   }
 }
+
+/* animal-island-ui Modal: 修正过大内边距和子元素不拉伸问题
+   原始 CSS: padding: 48px 48px 32px + align-items: flex-start
+   导致弹窗内容区被大量内边距挤占，且子元素不撑满宽度 */
+[class*='animal-modalClipped'] {
+  padding: 24px 24px 20px !important;
+}
+[class*='animal-body'] {
+  align-items: stretch !important;
+}
