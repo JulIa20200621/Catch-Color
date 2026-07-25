@@ -175,6 +175,20 @@ export default function PhotoDetail({
   const [imgPos, setImgPos] = useState({ x: 0, y: 0 });
   const frameRef = useRef<HTMLDivElement>(null);
 
+  /* 查看大图：单指拖动已放大照片，双指捏合缩放 */
+  const [previewScale, setPreviewScale] = useState(1);
+  const [previewPos, setPreviewPos] = useState({ x: 0, y: 0 });
+  const previewPointers = useRef(new Map<number, { x: number; y: number }>());
+  const previewGesture = useRef<
+    | { kind: 'drag'; x: number; y: number; baseX: number; baseY: number }
+    | { kind: 'pinch'; distance: number; scale: number; baseX: number; baseY: number }
+    | null
+  >(null);
+  const previewDistance = () => {
+    const [first, second] = [...previewPointers.current.values()];
+    return Math.hypot(second.x - first.x, second.y - first.y);
+  };
+
   /* 贴纸池：真实已解锁的动物（基础 1 张/色、新居民 10 张/色）+ 成就奖励 emoji 贴纸 */
   const { photos: myPhotos } = usePhotos();
   const colorCounts = new Map<string, number>();
@@ -447,9 +461,55 @@ export default function PhotoDetail({
         </button>
       </div>
 
-      {/* 照片区（贴纸可拖拽） */}
-      <div className="relative mx-5 mt-4 flex-1 overflow-hidden rounded-2xl" ref={areaRef}>
-        <PhotoThumb photo={photo} className="absolute inset-0 h-full w-full object-cover" />
+      {/* 照片区：默认占满父容器宽度；双指缩放，放大后可单指拖动 */}
+      <div
+        className="relative mx-5 mt-4 flex-1 overflow-hidden bg-black/5 touch-none"
+        ref={areaRef}
+        onPointerDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+          previewPointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (previewPointers.current.size === 1) {
+            previewGesture.current = {
+              kind: 'drag', x: event.clientX, y: event.clientY, baseX: previewPos.x, baseY: previewPos.y,
+            };
+          } else if (previewPointers.current.size === 2) {
+            previewGesture.current = {
+              kind: 'pinch', distance: previewDistance(), scale: previewScale, baseX: previewPos.x, baseY: previewPos.y,
+            };
+          }
+        }}
+        onPointerMove={(event) => {
+          if (!previewPointers.current.has(event.pointerId)) return;
+          previewPointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          const gesture = previewGesture.current;
+          if (!gesture) return;
+          if (gesture.kind === 'pinch' && previewPointers.current.size >= 2) {
+            setPreviewScale(Math.min(4, Math.max(1, gesture.scale * (previewDistance() / Math.max(gesture.distance, 1)))));
+          } else if (gesture.kind === 'drag' && previewScale > 1) {
+            setPreviewPos({ x: gesture.baseX + event.clientX - gesture.x, y: gesture.baseY + event.clientY - gesture.y });
+          }
+        }}
+        onPointerUp={(event) => {
+          previewPointers.current.delete(event.pointerId);
+          if (previewPointers.current.size === 0) previewGesture.current = null;
+        }}
+        onPointerCancel={(event) => {
+          previewPointers.current.delete(event.pointerId);
+          previewGesture.current = null;
+        }}
+        onDoubleClick={() => {
+          setPreviewScale((scale) => scale === 1 ? 2 : 1);
+          setPreviewPos({ x: 0, y: 0 });
+        }}
+      >
+        <motion.div
+          className="pointer-events-none w-full origin-center"
+          animate={{ scale: previewScale, x: previewPos.x, y: previewPos.y }}
+          transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+        >
+          <PhotoThumb photo={photo} fit="contain" className="block h-auto w-full" />
+        </motion.div>
         {stickers.map((st) => (
           <StickerView
             key={st.key}

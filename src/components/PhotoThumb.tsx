@@ -10,9 +10,11 @@ import PhotoArt from './PhotoArt';
 export default function PhotoThumb({
   photo,
   className = '',
+  fit = 'cover',
 }: {
   photo: EnrichedPhoto;
   className?: string;
+  fit?: 'cover' | 'contain';
 }) {
   const [failed, setFailed] = useState(false);
   if (photo.image && !failed) {
@@ -21,7 +23,7 @@ export default function PhotoThumb({
         src={photo.image}
         alt={photo.title}
         onError={() => setFailed(true)}
-        className={`${className} object-cover`}
+        className={`${className} ${fit === 'contain' ? 'object-contain' : 'object-cover'}`}
       />
     );
   }
