@@ -1,0 +1,81 @@
+import { useEffect, useRef, useState } from 'react';
+
+/** 真相机：getUserMedia 实时取景；权限被拒或环境不支持时回退到练习模式 */
+export function useCamera() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [facing, setFacing] = useState<'environment' | 'user'>('environment');
+  const [torch, setTorch] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function start() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setError('当前环境不支持相机');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          // 竖版流：横版 16:9 流塞进竖屏容器 cover 会等效放大 2 倍多（用户反馈倍率过高）
+          video: {
+            facingMode: facing,
+            width: { ideal: 720 },
+            height: { ideal: 1280 },
+            aspectRatio: { ideal: 9 / 16 },
+          },
+          audio: false,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        const video = videoRef.current;
+        if (video) {
+          video.srcObject = stream;
+          await video.play().catch(() => {});
+        }
+        setReady(true);
+        setError(null);
+      } catch {
+        if (!cancelled) {
+          setReady(false);
+          setError('相机不可用，进入练习模式');
+        }
+      }
+    }
+
+    start();
+    return () => {
+      cancelled = true;
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+      setReady(false);
+      setTorch(false);
+    };
+  }, [facing]);
+
+  const switchFacing = () =>
+    setFacing((f) => (f === 'environment' ? 'user' : 'environment'));
+
+  /** 尝试切换闪光灯（torch），不支持的设备返回 false */
+  const toggleTorch = async (): Promise<boolean> => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return false;
+    try {
+      await track.applyConstraints({
+        // @ts-expect-error torch 不在标准类型里，Chrome/Android 支持
+        advanced: [{ torch: !torch }],
+      });
+      setTorch((t) => !t);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  return { videoRef, ready, error, facing, torch, switchFacing, toggleTorch };
+}

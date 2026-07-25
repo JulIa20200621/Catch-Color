@@ -1,0 +1,891 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Heart, MessageCircle, Swords, UserPlus, Send, Crown, Flame, LayoutGrid, ImagePlus, Landmark, X } from 'lucide-react';
+import { Tabs, Modal, Button, Card, Drawer, Input, Progress, Notification } from 'animal-island-ui';
+import PhotoArt from '@/components/PhotoArt';
+import ColorBallView, { type BallColorWeight } from '@/components/ColorBallView';
+import AnimalCarePanel from '@/components/AnimalCarePanel';
+import BattleArena from '@/components/BattleArena';
+import BingoActivity from '@/components/BingoActivity';
+import BeijingActivity from '@/components/BeijingActivity';
+import { getColor, COLORS } from '@/data/colors';
+import { trpc } from '@/providers/trpc';
+import { usePhotos } from '@/hooks/usePhotos';
+import { compressImageFile } from '@/lib/imageFile';
+
+const MEDALS = ['🥇', '🥈', '🥉'];
+
+/** 伙伴数据（云端真实统计） */
+interface Partner {
+  id: number;
+  name: string;
+  avatar: string | null;
+  isDemo: boolean;
+  todayColors: number;
+  colorKinds: number;
+  total: number;
+  streak: number;
+}
+
+/** 时间显示：今天显示时分，更早显示月日 */
+function fmtTime(d: Date): string {
+  const now = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  if (d.toDateString() === now.toDateString()) return `${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** 头像：图片 URL / 本地路径 / emoji / 名字首字 */
+function Avatar({ name, emoji, size = 'h-8 w-8 text-sm' }: { name: string; emoji: string | null; size?: string }) {
+  if (emoji && (emoji.startsWith('http') || emoji.startsWith('/'))) {
+    return <img src={emoji} alt={name} className={`${size} shrink-0 rounded-full object-contain`} />;
+  }
+  return (
+    <span className={`flex ${size} shrink-0 items-center justify-center rounded-full bg-white/80 font-semibold text-[#3b3b3e]`}>
+      {emoji ?? name.slice(0, 1)}
+    </span>
+  );
+}
+
+export default function PartnerPage() {
+  const [addOpen, setAddOpen] = useState(false);
+
+  const [arenaId, setArenaId] = useState<number | null>(null); // 打开的 PK 战场
+  const [arenaDismissed, setArenaDismissed] = useState<number | null>(null); // 最小化过的战场（不再自动弹）
+  const [vipOpen, setVipOpen] = useState(false);
+
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [publishColor, setPublishColor] = useState(COLORS[0].id);
+  const [publishText, setPublishText] = useState('');
+  const [commentFor, setCommentFor] = useState<{ id: number; authorName: string } | null>(null);
+  const [commentText, setCommentText] = useState('');
+  const [bingoOpen, setBingoOpen] = useState(false);
+  const [beijingOpen, setBeijingOpen] = useState(false);
+  const [publishImage, setPublishImage] = useState<string | null>(null);
+  const [searchCode, setSearchCode] = useState('');
+  const [searchedCode, setSearchedCode] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  /* ---------- 社区（云端） ---------- */
+  const utils = trpc.useUtils();
+  const feedQuery = trpc.community.feed.useQuery();
+  const posts = useMemo(() => feedQuery.data ?? [], [feedQuery.data]);
+  const bingoQuery = trpc.bingo.current.useQuery();
+  const beijingQuery = trpc.event.beijingStatus.useQuery();
+
+  const invalidateCommunity = () => utils.community.feed.invalidate();
+
+  const createPost = trpc.community.create.useMutation({
+    onSuccess: invalidateCommunity,
+  });
+  const toggleLikeMut = trpc.community.toggleLike.useMutation({
+    onSuccess: invalidateCommunity,
+  });
+  const commentsQuery = trpc.community.comments.useQuery(
+    { postId: commentFor?.id ?? 0 },
+    { enabled: commentFor !== null },
+  );
+  const addCommentMut = trpc.community.addComment.useMutation({
+    onSuccess: () => {
+      utils.community.comments.invalidate({ postId: commentFor?.id ?? 0 });
+      invalidateCommunity();
+    },
+  });
+
+  /** 九宫格进度（用于入口卡） */
+  const bingoFilled = useMemo(() => {
+    const cells = bingoQuery.data?.cells;
+    if (!cells) return 0;
+    return cells.filter((c) => c.photoId !== null).length;
+  }, [bingoQuery.data]);
+
+  /* ---------- 好友（云端） ---------- */
+  const overviewQuery = trpc.friends.overview.useQuery();
+  const overview = overviewQuery.data ?? null;
+  const friends: Partner[] = overview?.friends ?? [];
+  const candidates: Partner[] = overview?.candidates ?? [];
+
+  const addFriendMut = trpc.friends.sendRequest.useMutation({
+    onSuccess: (res) => {
+      utils.friends.overview.invalidate();
+      utils.friends.requests.invalidate();
+      if (res.status === 'pending') {
+        Notification.success({ message: '申请已发送，等对方通过吧 💌', position: 'top' });
+      } else if (res.status === 'accepted') {
+        Notification.success({ message: '对方也想加你，直接成为好友啦 🎉', position: 'top' });
+      } else if (res.status === 'already') {
+        Notification.info({ message: '你们已经是好友了', position: 'top' });
+      }
+    },
+  });
+  const requestsQuery = trpc.friends.requests.useQuery();
+  const incoming = requestsQuery.data?.incoming ?? [];
+  const outgoing = requestsQuery.data?.outgoing ?? [];
+  const acceptMut = trpc.friends.accept.useMutation({
+    onSuccess: () => {
+      utils.friends.overview.invalidate();
+      utils.friends.requests.invalidate();
+      Notification.success({ message: '已通过，一起去散步吧 🐾', position: 'top' });
+    },
+  });
+  const rejectMut = trpc.friends.reject.useMutation({
+    onSuccess: () => utils.friends.requests.invalidate(),
+  });
+  /* ---------- 双人实时 PK（轮询同步双方状态） ---------- */
+  const battleQuery = trpc.battle.current.useQuery(undefined, { refetchInterval: 8000 });
+  const currentBattle = battleQuery.data ?? null;
+  const activeBattle = currentBattle?.status === 'active' ? currentBattle : null;
+  const incomingBattle = currentBattle?.status === 'pending' && currentBattle.role === 'invitee' ? currentBattle : null;
+  const outgoingBattle = currentBattle?.status === 'pending' && currentBattle.role === 'inviter' ? currentBattle : null;
+
+  /* 按 ID 搜索用户 */
+  const searchQuery = trpc.friends.search.useQuery(
+    { code: searchedCode },
+    { enabled: searchedCode.length === 6 },
+  );
+
+  /* 我的照片（用于发帖配图） */
+  const { photos: myPhotos } = usePhotos();
+  const photoChoices = myPhotos.filter((p) => p.image).slice(0, 12);
+
+
+  /* ---------- 好友榜 ---------- */
+  const ranking = useMemo(() => {
+    if (!overview) return [];
+    const rows = [
+      { name: overview.me.name, avatar: overview.me.avatar, todayColors: overview.me.todayColors, streak: overview.me.streak, isMe: true },
+      ...friends.map((f) => ({ name: f.name, avatar: f.avatar, todayColors: f.todayColors, streak: f.streak, isMe: false })),
+    ];
+    return rows.sort((a, b) => b.todayColors - a.todayColors);
+  }, [overview, friends]);
+  const maxColors = Math.max(ranking[0]?.todayColors ?? 5, 1);
+
+  const dotsOf = (name: string, count: number) => {
+    const offset = name.length * 3;
+    return COLORS.slice(offset % 3, offset % 3 + count + 2).slice(0, Math.max(count, 1));
+  };
+
+  /* ---------- PK：一起开始 → 双人地图 → 手动结束 ---------- */
+  const inviteMut = trpc.battle.invite.useMutation({
+    onSuccess: (res) => {
+      utils.battle.current.invalidate();
+      if (res.outcome === 'invited') {
+        Notification.success({ message: '挑战书已送达 ⚔️ 对方接受后一起开跑', position: 'top' });
+      } else if (res.battleStatus === 'active') {
+        setArenaDismissed(null);
+        setArenaId(res.battleId);
+      } else if (res.invitedByMe) {
+        Notification.info({ message: '挑战已发出，等对方应战吧', position: 'top' });
+      }
+    },
+    onError: (e) => Notification.warning({ message: e.message, position: 'top' }),
+  });
+  const respondMut = trpc.battle.respond.useMutation({
+    onSuccess: (res) => {
+      utils.battle.current.invalidate();
+      if (res.outcome === 'active') {
+        setArenaDismissed(null);
+        setArenaId(res.battleId);
+      }
+    },
+  });
+  const cancelBattleMut = trpc.battle.cancel.useMutation({
+    onSuccess: () => utils.battle.current.invalidate(),
+  });
+
+  /** 好友卡 PK 按钮：无挑战→发起；进行中→进战场 */
+  const pkAction = (f: Partner) => {
+    if (activeBattle) {
+      setArenaDismissed(null);
+      setArenaId(activeBattle.battleId);
+      return;
+    }
+    if (outgoingBattle) {
+      Notification.info({ message: '已有发出的挑战，等对方应战吧', position: 'top' });
+      return;
+    }
+    if (incomingBattle) {
+      Notification.info({ message: '先回应收到的挑战吧', position: 'top' });
+      return;
+    }
+    inviteMut.mutate({ friendId: f.id });
+  };
+
+  /* 对方接受的那一刻，双方自动进入双人战场 */
+  useEffect(() => {
+    if (activeBattle && arenaDismissed !== activeBattle.battleId && arenaId === null) {
+      setArenaId(activeBattle.battleId);
+    }
+  }, [activeBattle?.battleId]);
+
+  /* ---------- 社区操作 ---------- */
+  const toggleLike = (id: number) => toggleLikeMut.mutate({ postId: id });
+
+  const publish = () => {
+    if (!publishText.trim()) {
+      Notification.warning({ message: '写点什么再发布吧', position: 'top' });
+      return;
+    }
+    createPost.mutate({
+      colorId: publishColor,
+      text: publishText.trim(),
+      seed: Math.floor(Math.random() * 900) + 100,
+      image: publishImage ?? undefined,
+    });
+    setPublishOpen(false);
+    setPublishText('');
+    setPublishImage(null);
+    Notification.success({ message: '已发布到社区 🌿', position: 'top' });
+  };
+
+  const pickUpload = async (file: File | null) => {
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file);
+      setPublishImage(dataUrl);
+    } catch {
+      Notification.warning({ message: '图片读取失败，换一张试试', position: 'top' });
+    }
+  };
+
+  const sendComment = () => {
+    if (!commentText.trim() || !commentFor) return;
+    addCommentMut.mutate({ postId: commentFor.id, text: commentText.trim() });
+    setCommentText('');
+  };
+
+  const addFriend = (f: Partner) => {
+    addFriendMut.mutate({ friendId: f.id });
+  };
+
+  return (
+    <div className="flex h-full flex-col pb-24 pt-2">
+      <div className="flex-1">
+        <Tabs
+          className="tabs-nowrap tabs-center"
+          items={[
+            {
+              key: 'animals',
+              label: '小动物',
+              children: <AnimalCarePanel />,
+            },
+            {
+              key: 'friends',
+              label: '好友',
+              children: (
+                <div className="h-[calc(100dvh-210px)] space-y-3 overflow-y-auto px-2 no-scrollbar pt-3 sm:h-[630px]">
+                  {/* 操作行 */}
+                  <div className="flex gap-2">
+                    <Button icon={<UserPlus size={13} />} block onClick={() => setAddOpen(true)}>
+                      添加好友
+                    </Button>
+                    <Button icon={<Crown size={13} />} block onClick={() => setVipOpen(true)}>
+                      多人 PK
+                    </Button>
+                  </div>
+
+                  {/* 好友申请提示 */}
+                  {incoming.length > 0 && (
+                    <motion.button
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => setAddOpen(true)}
+                      className="flex w-full items-center gap-2.5 rounded-2xl bg-[#fdf3e0] px-4 py-3 text-left shadow-sm"
+                    >
+                      <span className="text-lg">💌</span>
+                      <p className="flex-1 font-round text-[12px] font-semibold text-[#a88a3b]">
+                        {incoming.length} 位伙伴想加你为好友
+                      </p>
+                      <span className="text-[10px] font-medium text-[#a88a3b]/70">去处理 →</span>
+                    </motion.button>
+                  )}
+
+                  {/* 收到的 PK 挑战 */}
+                  {incomingBattle && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="rounded-2xl bg-[#f6ece9] px-4 py-3 shadow-sm"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-lg">⚔️</span>
+                        <p className="flex-1 font-round text-[12px] font-semibold text-[#a85b3b]">
+                          {incomingBattle.opponent.name} 向你发起散步 PK！
+                        </p>
+                      </div>
+                      <p className="mt-1 text-[10px] font-medium text-[#a85b3b]/70">
+                        接受后两人同时开跑，比谁拍的颜色多
+                      </p>
+                      <div className="mt-2.5 flex gap-2">
+                        <Button
+                          size="small"
+                          type="primary"
+                          block
+                          disabled={respondMut.isPending}
+                          onClick={() => respondMut.mutate({ battleId: incomingBattle.battleId, accept: true })}
+                        >
+                          应战 ⚔️
+                        </Button>
+                        <Button
+                          size="small"
+                          block
+                          disabled={respondMut.isPending}
+                          onClick={() => respondMut.mutate({ battleId: incomingBattle.battleId, accept: false })}
+                        >
+                          婉拒
+                        </Button>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {/* 发出的挑战等待中 */}
+                  {outgoingBattle && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex items-center gap-2.5 rounded-2xl bg-white/60 px-4 py-3"
+                    >
+                      <span className="text-lg">⏳</span>
+                      <p className="flex-1 font-round text-[11px] font-semibold text-[#6b6b70]">
+                        等 {outgoingBattle.opponent.name} 应战中…
+                      </p>
+                      <button
+                        onClick={() => cancelBattleMut.mutate({ battleId: outgoingBattle.battleId })}
+                        className="text-[10px] font-medium text-[#9d9da2] underline underline-offset-2"
+                      >
+                        撤回
+                      </button>
+                    </motion.div>
+                  )}
+
+                  {/* 今日散步榜 */}
+                  {overviewQuery.isLoading && (
+                    <p className="py-10 text-center text-[12px] font-medium opacity-60">伙伴们加载中…</p>
+                  )}
+                  {!overviewQuery.isLoading && (
+                  <>
+                  <Card>
+                    <p className="font-round text-[13px] font-semibold">🏆 今日散步榜</p>
+                    <div className="mt-3 space-y-3.5">
+                      {ranking.map((r, i) => (
+                        <motion.div
+                          key={r.name}
+                          initial={{ opacity: 0, x: -12 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 0.1 + i * 0.07, duration: 0.3 }}
+                          className="flex items-center gap-2"
+                        >
+                          <span className="w-5 shrink-0 text-center text-[13px]">
+                            {i < 3 ? MEDALS[i] : <span className="font-round text-[11px] font-semibold opacity-50">{i + 1}</span>}
+                          </span>
+                          <span className={`shrink-0 rounded-full ${r.isMe ? 'ring-2 ring-[#8ac68a]' : ''}`}>
+                            <Avatar name={r.name} emoji={r.avatar} size="h-9 w-9 text-base" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1">
+                              <p className="shrink-0 font-round text-[12px] font-semibold">{r.name}</p>
+                              <span className="flex shrink-0 -space-x-1">
+                                {dotsOf(r.name, r.todayColors).slice(0, 4).map((c) => (
+                                  <span key={c.id} className="h-2.5 w-2.5 rounded-full ring-1 ring-white" style={{ background: c.hex }} />
+                                ))}
+                              </span>
+                              <span className="ml-auto flex shrink-0 items-center gap-0.5 font-round text-[10px] font-semibold opacity-60">
+                                <Flame size={10} className="text-[#e59266]" />
+                                {r.streak}
+                              </span>
+                            </div>
+                            <div className="mt-1.5">
+                              <Progress percent={Math.round((r.todayColors / maxColors) * 100)} size="small" showInfo={false} />
+                            </div>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </div>
+                  </Card>
+
+                  {/* 伙伴资料卡 */}
+                  {friends.map((f, i) => (
+                    <motion.div
+                      key={f.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.3 + i * 0.05, duration: 0.3 }}
+                    >
+                      <Card hoverable>
+                        <div className="flex items-center gap-3">
+                          <Avatar name={f.name} emoji={f.avatar} size="h-11 w-11 text-xl shadow-sm" />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-round text-sm font-semibold">{f.name}</p>
+                            <p className="mt-0.5 whitespace-nowrap text-[10px] font-medium opacity-70">
+                              📷 {f.total} · 🎨 {f.colorKinds} 色
+                            </p>
+                            <div className="mt-1.5 flex -space-x-1">
+                              {dotsOf(f.name, 4).map((c) => (
+                                <span key={c.id} className="h-3.5 w-3.5 rounded-full ring-2 ring-[#f7f3df]" style={{ background: c.hex }} />
+                              ))}
+                            </div>
+                          </div>
+                          <Button size="small" icon={<Swords size={11} />} onClick={() => pkAction(f)}>
+                            {activeBattle ? '战场' : 'PK'}
+                          </Button>
+                        </div>
+                      </Card>
+                    </motion.div>
+                  ))}
+                  {!overviewQuery.isLoading && friends.length === 0 && (
+                    <p className="py-6 text-center text-[12px] font-medium opacity-60">
+                      还没有伙伴，点上方「添加好友」认识几位吧 🐾
+                    </p>
+                  )}
+                  </>
+                  )}
+                </div>
+              ),
+            },
+            {
+              key: 'community',
+              label: '社区',
+              children: (
+                <div className="h-[calc(100dvh-210px)] space-y-4 overflow-y-auto px-2 no-scrollbar pt-3 sm:h-[630px]">
+                  {/* 北京行 · 常驻地域活动入口 */}
+                  <motion.button
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => setBeijingOpen(true)}
+                    className="block w-full text-left"
+                  >
+                    <div
+                      className="rounded-2xl px-4 py-3 shadow-book"
+                      style={{ background: 'linear-gradient(135deg, #a84434, #7a3b2e)' }}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
+                          <Landmark size={20} color="#f9e8d0" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-round text-[12px] font-semibold text-[#f9e8d0]">
+                            北京行 · 红墙绿瓦间
+                          </p>
+                          <p className="mt-0.5 text-[10px] font-medium text-[#e8c9a8]">
+                            我把北京的颜色，装进了一本诗集里
+                          </p>
+                          <div className="mt-1.5 flex items-center gap-2">
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/20">
+                              <motion.div
+                                className="h-full rounded-full bg-[#f3d9a8]"
+                                animate={{ width: `${((beijingQuery.data?.doneCount ?? 0) / 4) * 100}%` }}
+                              />
+                            </div>
+                            <span className="font-round text-[10px] font-semibold text-[#f3d9a8]">
+                              {beijingQuery.data?.doneCount ?? 0}/4
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.button>
+
+                  {/* 九宫格颜色挑战入口 */}
+                  <motion.button
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => setBingoOpen(true)}
+                    className="block w-full text-left"
+                  >
+                    <Card color="app-yellow">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/80 text-[#a88a3b]">
+                          <LayoutGrid size={20} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-round text-[12px] font-semibold">九宫格颜色挑战 · 限时活动</p>
+                          <p className="mt-0.5 text-[10px] font-medium opacity-75">
+                            填满 9 格 → 转发集赞 → 达标兑奖
+                          </p>
+                          <div className="mt-1.5 flex items-center gap-2">
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/70">
+                              <motion.div
+                                className="h-full rounded-full bg-[#a88a3b]"
+                                animate={{ width: `${(bingoFilled / 9) * 100}%` }}
+                              />
+                            </div>
+                            <span className="font-round text-[10px] font-semibold">
+                              {bingoQuery.data?.status === 'published' ? '已发布 🎉' : `${bingoFilled}/9`}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
+                  </motion.button>
+
+                  <Button type="primary" icon={<Send size={13} />} block onClick={() => setPublishOpen(true)}>
+                    分享今天的小颜色
+                  </Button>
+
+                  {feedQuery.isLoading && (
+                    <p className="py-10 text-center text-[12px] font-medium opacity-60">社区加载中…</p>
+                  )}
+                  {!feedQuery.isLoading && posts.length === 0 && (
+                    <div className="py-12 text-center">
+                      <p className="text-3xl">🌱</p>
+                      <p className="mt-2 text-[12px] font-semibold opacity-70">社区还很安静</p>
+                      <p className="mt-1 text-[10px] font-medium opacity-50">发第一条动态，分享你今天的小颜色吧</p>
+                    </div>
+                  )}
+                  {posts.map((p, i) => {
+                    const c = getColor(p.colorId);
+                    /* 彩团卡帖子：解析彩团快照 */
+                    const ballCard = p.ballData
+                      ? (JSON.parse(p.ballData) as { name: string; colors: BallColorWeight[]; lucky: boolean; day: string })
+                      : null;
+                    return (
+                      <motion.article
+                        key={p.id}
+                        initial={{ opacity: 0, y: 14 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: i * 0.05, duration: 0.35 }}
+                      >
+                        <Card>
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={p.authorName} emoji={p.authorAvatar} />
+                            <p className="flex-1 font-round text-[12px] font-semibold">{p.authorName}</p>
+                            <span className="text-[10px] font-medium opacity-60">{fmtTime(new Date(p.createdAt))}</span>
+                          </div>
+                          {ballCard ? (
+                            <div className="mt-2.5 flex flex-col items-center rounded-xl bg-gradient-to-b from-white/70 to-transparent py-5">
+                              <ColorBallView colors={ballCard.colors} size={92} lucky={ballCard.lucky} />
+                              <p className="mt-2.5 font-round text-[12px] font-bold text-[#3b3b3e]">「{ballCard.name}」</p>
+                              <p className="mt-0.5 text-[9px] font-medium opacity-60">
+                                {ballCard.day} 凝结的彩团{ballCard.lucky ? ' · ✨ 幸运彩团' : ''}
+                              </p>
+                            </div>
+                          ) : p.image ? (
+                            <img src={p.image} alt={p.text} className="mt-2.5 aspect-[4/3] w-full rounded-xl object-cover" />
+                          ) : (
+                            <PhotoArt colorId={p.colorId} seed={p.seed} className="mt-2.5 aspect-[4/3] w-full rounded-xl" />
+                          )}
+                          <div className="mt-2.5 flex items-center gap-2">
+                            <span className="h-2 w-2 rounded-full" style={{ background: c.hex }} />
+                            <span className="font-round text-[11px] font-medium">{c.name}</span>
+                          </div>
+                          <p className="mt-1.5 text-[12px] font-medium leading-relaxed opacity-85">{p.text}</p>
+                          <div className="mt-2 flex items-center gap-4">
+                            <motion.button
+                              whileTap={{ scale: 0.85 }}
+                              onClick={() => toggleLike(p.id)}
+                              className={`flex items-center gap-1 font-round text-[11px] font-medium ${p.likedByMe ? 'text-[#d65f5f]' : 'opacity-60'}`}
+                            >
+                              <motion.span key={String(p.likedByMe)} initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 14 }}>
+                                <Heart size={14} fill={p.likedByMe ? '#d65f5f' : 'none'} strokeWidth={1.8} />
+                              </motion.span>
+                              {p.likeCount}
+                            </motion.button>
+                            <button
+                              onClick={() => setCommentFor({ id: p.id, authorName: p.authorName })}
+                              className="flex items-center gap-1 font-round text-[11px] font-medium opacity-60"
+                            >
+                              <MessageCircle size={14} strokeWidth={1.8} />
+                              {p.commentCount}
+                            </button>
+                          </div>
+                        </Card>
+                      </motion.article>
+                    );
+                  })}
+                </div>
+              ),
+            },
+          ]}
+        />
+      </div>
+
+      {/* 添加好友 */}
+      <Modal
+        open={addOpen}
+        title="添加好友"
+        typewriter={false}
+        width={310}
+        onClose={() => setAddOpen(false)}
+        footer={<Button block onClick={() => setAddOpen(false)}>完成</Button>}
+      >
+        <div className="space-y-4">
+          {/* 收到的好友申请 */}
+          {incoming.length > 0 && (
+            <div className="space-y-2.5 rounded-2xl bg-[#fdf3e0] p-3">
+              <p className="text-[10px] font-semibold text-[#a88a3b]">💌 收到的好友申请</p>
+              {incoming.map((r) => (
+                <div key={r.requestId} className="flex items-center gap-2.5">
+                  <Avatar name={r.name} emoji={r.avatar} size="h-9 w-9 text-base" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-round text-[12px] font-semibold">{r.name}</p>
+                    <p className="text-[9px] font-medium opacity-60">📷 {r.total} · 连续 {r.streak} 天</p>
+                  </div>
+                  <Button size="small" type="primary" onClick={() => acceptMut.mutate({ requestId: r.requestId })}>
+                    通过
+                  </Button>
+                  <Button size="small" onClick={() => rejectMut.mutate({ requestId: r.requestId })}>
+                    拒绝
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* 我发出的申请 */}
+          {outgoing.length > 0 && (
+            <div className="space-y-2.5">
+              <p className="text-[10px] font-semibold opacity-50">我发出的申请</p>
+              {outgoing.map((r) => (
+                <div key={r.requestId} className="flex items-center gap-2.5">
+                  <Avatar name={r.name} emoji={r.avatar} size="h-9 w-9 text-base" />
+                  <p className="flex-1 font-round text-[12px] font-semibold">{r.name}</p>
+                  <span className="rounded-full bg-white/70 px-2.5 py-1 text-[9px] font-semibold opacity-60">等待对方通过</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* 我的好友 ID */}
+          <div className="rounded-2xl bg-white/70 px-4 py-3 text-center">
+            <p className="text-[10px] font-medium opacity-60">我的好友 ID</p>
+            <p className="mt-1 font-round text-2xl font-bold tracking-[0.3em] text-[#3b3b3e]">
+              {overview?.me.friendCode ?? '······'}
+            </p>
+            <p className="mt-1 text-[9px] font-medium opacity-50">告诉朋友，搜这个 ID 就能找到你</p>
+          </div>
+
+          {/* 搜索 ID 添加 */}
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <Input
+                placeholder="输入 6 位好友 ID"
+                value={searchCode}
+                onChange={(e) => setSearchCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              />
+            </div>
+            <Button
+              type="primary"
+              onClick={() => setSearchedCode(searchCode.length === 6 ? searchCode : '')}
+            >
+              搜索
+            </Button>
+          </div>
+
+          {/* 搜索结果 */}
+          {searchedCode.length > 0 && (
+            <div className="rounded-2xl bg-white/50 px-3 py-2.5">
+              {searchQuery.isLoading ? (
+                <p className="py-1 text-center text-[11px] font-medium opacity-60">搜索中…</p>
+              ) : searchQuery.data ? (
+                <div className="flex items-center gap-3">
+                  <Avatar name={searchQuery.data.name} emoji={searchQuery.data.avatar} size="h-10 w-10 text-lg" />
+                  <div className="flex-1">
+                    <p className="font-round text-[12px] font-semibold">{searchQuery.data.name}</p>
+                    <p className="text-[10px] font-medium opacity-60">
+                      ID {searchQuery.data.friendCode} · 📷 {searchQuery.data.total}
+                    </p>
+                  </div>
+                  <Button
+                    size="small"
+                    type="primary"
+                    onClick={() => {
+                      addFriend(searchQuery.data!);
+                      setSearchCode('');
+                      setSearchedCode('');
+                    }}
+                  >
+                    添加
+                  </Button>
+                </div>
+              ) : (
+                <p className="py-1 text-center text-[11px] font-medium opacity-60">
+                  没有找到 ID 为 {searchedCode} 的用户
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* 其他真实用户 */}
+          {candidates.length > 0 && (
+            <div className="space-y-3 border-t border-black/5 pt-3">
+              <p className="text-[10px] font-semibold opacity-50">也在散步的人</p>
+              {candidates.map((f) => (
+                <div key={f.id} className="flex items-center gap-3">
+                  <Avatar name={f.name} emoji={f.avatar} size="h-10 w-10 text-lg" />
+                  <div className="flex-1">
+                    <p className="font-round text-[12px] font-semibold">{f.name}</p>
+                    <p className="text-[10px] font-medium opacity-60">📷 {f.total} · 连续 {f.streak} 天</p>
+                  </div>
+                  <Button size="small" type="primary" onClick={() => addFriend(f)}>添加</Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Modal>
+
+
+      {/* 多人 PK → 会员 */}
+      <Modal
+        open={vipOpen}
+        title="多人 PK"
+        typewriter={false}
+        width={300}
+        onClose={() => setVipOpen(false)}
+        footer={
+          <Button type="primary" block onClick={() => { setVipOpen(false); Notification.success({ message: '会员功能即将上线，敬请期待 👑', position: 'top' }); }}>
+            升级会员解锁
+          </Button>
+        }
+      >
+        <p className="text-center text-[12px] font-medium leading-relaxed opacity-75">
+          目前一次只能和一位伙伴 PK。
+          <br />
+          升级会员即可发起 3-5 人的颜色大乱斗 👑
+        </p>
+      </Modal>
+
+      {/* 发布到社区 */}
+      <Modal
+        open={publishOpen}
+        title="分享今天的小颜色"
+        typewriter={false}
+        width={320}
+        onClose={() => setPublishOpen(false)}
+        footer={
+          <Button type="primary" block onClick={publish}>发布</Button>
+        }
+      >
+        {/* 配图：从我的照片里选 / 本地上传 */}
+        <p className="text-[11px] font-semibold opacity-70">配图（可选）</p>
+        {publishImage ? (
+          <div className="relative mt-2">
+            <img src={publishImage} alt="配图" className="aspect-[4/3] w-full rounded-xl object-cover" />
+            <button
+              onClick={() => setPublishImage(null)}
+              className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white"
+            >
+              <X size={12} />
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="mt-2 grid max-h-36 grid-cols-4 gap-1.5 overflow-y-auto no-scrollbar">
+              {photoChoices.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => {
+                    setPublishImage(p.image!);
+                    setPublishColor(p.colorId);
+                  }}
+                  className="overflow-hidden rounded-lg transition-transform active:scale-95"
+                >
+                  <img src={p.image!} alt={p.title} className="aspect-square w-full object-cover" />
+                </button>
+              ))}
+              {photoChoices.length === 0 && (
+                <p className="col-span-4 py-3 text-center text-[10px] font-medium opacity-50">
+                  还没有实拍照片，先去拍一张，或直接上传 ↓
+                </p>
+              )}
+            </div>
+            <button
+              onClick={() => fileRef.current?.click()}
+              className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/70 py-2.5 text-[11px] font-semibold text-[#3b3b3e]"
+            >
+              <ImagePlus size={13} />
+              从手机上传照片
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                pickUpload(e.target.files?.[0] ?? null);
+                e.target.value = '';
+              }}
+            />
+          </>
+        )}
+
+        <p className="mt-3 text-[11px] font-semibold opacity-70">这条动态的颜色</p>
+        <div className="mt-2 grid grid-cols-6 gap-1.5">
+          {COLORS.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setPublishColor(c.id)}
+              className={`aspect-square rounded-lg transition-transform ${publishColor === c.id ? 'scale-110 ring-2 ring-[#7c81d8] ring-offset-2' : ''}`}
+              style={{ background: `linear-gradient(160deg, ${c.hex}, ${c.soft})` }}
+            />
+          ))}
+        </div>
+        <div className="mt-3">
+          <Input
+            placeholder="写点什么…"
+            value={publishText}
+            onChange={(e) => setPublishText(e.target.value)}
+          />
+        </div>
+      </Modal>
+
+      {/* 评论 */}
+      <Drawer
+        open={commentFor !== null}
+        placement="bottom"
+        height="65%"
+        className="phone-drawer"
+        title={commentFor ? `${commentFor.authorName} 的评论区` : undefined}
+        onClose={() => setCommentFor(null)}
+      >
+        {commentFor && (
+          <div className="flex h-full flex-col pb-4">
+            <div className="flex-1 space-y-3 overflow-y-auto no-scrollbar">
+              {commentsQuery.isLoading && (
+                <p className="py-6 text-center text-[12px] font-medium opacity-60">评论加载中…</p>
+              )}
+              {!commentsQuery.isLoading && (commentsQuery.data ?? []).length === 0 && (
+                <p className="py-6 text-center text-[12px] font-medium opacity-60">还没有评论，抢个沙发～</p>
+              )}
+              {(commentsQuery.data ?? []).map((cm) => (
+                <motion.div key={cm.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex items-start gap-2.5">
+                  <Avatar name={cm.authorName} emoji={cm.authorAvatar} />
+                  <div className="rounded-2xl rounded-tl-sm bg-white/70 px-3 py-2">
+                    <p className="font-round text-[11px] font-semibold">{cm.authorName}</p>
+                    <p className="text-[12px] font-medium opacity-85">{cm.text}</p>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+            <div className="mt-3 flex gap-2">
+              <div className="flex-1">
+                <Input placeholder="说点好听的…" value={commentText} onChange={(e) => setCommentText(e.target.value)} />
+              </div>
+              <Button type="primary" icon={<Send size={13} />} onClick={sendComment} />
+            </div>
+          </div>
+        )}
+      </Drawer>
+
+      {/* 九宫格颜色挑战 */}
+      <AnimatePresence>
+        {bingoOpen && <BingoActivity onClose={() => setBingoOpen(false)} />}
+        {beijingOpen && <BeijingActivity onClose={() => setBeijingOpen(false)} />}
+      </AnimatePresence>
+
+      {/* PK 双人战场 */}
+      <AnimatePresence>
+        {arenaId !== null && (
+          <BattleArena
+            battleId={arenaId}
+            myId={overview?.me.id ?? 0}
+            onClose={() => {
+              setArenaDismissed(arenaId);
+              setArenaId(null);
+              utils.battle.current.invalidate();
+            }}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
