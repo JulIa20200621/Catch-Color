@@ -9,7 +9,7 @@ import { trpc } from '@/providers/trpc';
 /** 头像渲染：图片 URL / 本地路径 / emoji / 名字首字 */
 function ProfileAvatar({ name, emoji, size = 'h-16 w-16 text-2xl' }: { name: string; emoji: string | null; size?: string }) {
   if (emoji && (emoji.startsWith('http') || emoji.startsWith('/'))) {
-    return <img src={emoji} alt={name} className={`${size} shrink-0 rounded-full object-contain`} />;
+    return <img src={emoji} alt={name} className={`${size} shrink-0 rounded-full object-cover`} />;
   }
   return (
     <span className={`flex ${size} shrink-0 items-center justify-center rounded-full bg-[#B2CCE2] font-semibold text-[#3b3b3e]`}>

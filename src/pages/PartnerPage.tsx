@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, memo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Heart, MessageCircle, Swords, UserPlus, Send, Crown, Flame, LayoutGrid, ImagePlus, Landmark, X, Search, Trophy, ChevronDown } from 'lucide-react';
+import { Heart, MessageCircle, Swords, UserPlus, Send, Flame, LayoutGrid, ImagePlus, Landmark, X, Search, Trophy, ChevronDown } from 'lucide-react';
 import { Tabs, Modal, Button, Card, Drawer, Input, Progress, Notification } from 'animal-island-ui';
 import { OTPInput, REGEXP_ONLY_DIGITS } from 'input-otp';
 import PhotoArt from '@/components/PhotoArt';
@@ -102,7 +102,7 @@ function fmtTime(d: Date): string {
 /** 头像：图片 URL / 本地路径 / emoji / 名字首字。传入 userId 则可点击查看主页 */
 function Avatar({ name, emoji, size = 'h-8 w-8 text-sm', userId, onOpenProfile }: { name: string; emoji: string | null; size?: string; userId?: number; onOpenProfile?: (id: number) => void }) {
   const inner = emoji && (emoji.startsWith('http') || emoji.startsWith('/')) ? (
-    <img src={emoji} alt={name} className={`${size} shrink-0 rounded-full object-contain`} />
+    <img src={emoji} alt={name} className={`${size} shrink-0 rounded-full object-cover`} />
   ) : (
     <span className={`flex ${size} shrink-0 items-center justify-center rounded-full bg-white/80 font-semibold text-[#3b3b3e]`}>
       {emoji ?? name.slice(0, 1)}
@@ -136,7 +136,6 @@ export default function PartnerPage() {
 
   const [arenaId, setArenaId] = useState<number | null>(null); // 打开的 PK 战场
   const [arenaDismissed, setArenaDismissed] = useState<number | null>(null); // 最小化过的战场（不再自动弹）
-  const [vipOpen, setVipOpen] = useState(false);
 
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishColor, setPublishColor] = useState(COLORS[0].id);
@@ -550,7 +549,6 @@ export default function PartnerPage() {
                       )}
                     </div>
                     <Button size="small" icon={<UserPlus size={12} />} onClick={() => setAddOpen(true)}>添加</Button>
-                    <Button size="small" icon={<Crown size={12} />} onClick={() => setVipOpen(true)}>PK</Button>
                   </div>
 
                   {/* 紧凑好友列表（memo + key 稳定，大量好友也流畅） */}
@@ -786,7 +784,7 @@ export default function PartnerPage() {
         open={addOpen}
         title="添加好友"
         typewriter={false}
-        width={310}
+        width={350}
         onClose={() => setAddOpen(false)}
         footer={<Button block onClick={() => setAddOpen(false)}>完成</Button>}
       >
@@ -892,32 +890,12 @@ export default function PartnerPage() {
       </Modal>
 
 
-      {/* 多人 PK → 会员 */}
-      <Modal
-        open={vipOpen}
-        title="多人 PK"
-        typewriter={false}
-        width={300}
-        onClose={() => setVipOpen(false)}
-        footer={
-          <Button type="primary" block onClick={() => { setVipOpen(false); Notification.success({ message: '会员功能即将上线，敬请期待 👑', position: 'top' }); }}>
-            升级会员解锁
-          </Button>
-        }
-      >
-        <p className="text-center text-[12px] font-medium leading-relaxed opacity-75">
-          目前一次只能和一位伙伴 PK。
-          <br />
-          升级会员即可发起 3-5 人的颜色大乱斗 👑
-        </p>
-      </Modal>
-
       {/* 今日散步榜完整榜单（前 20 名） */}
       <Modal
         open={rankingOpen}
         title={`🏆 今日散步榜 · ${rankingTab === 'global' ? '全服' : '好友'} · 前 20 名`}
         typewriter={false}
-        width={340}
+        width={350}
         onClose={() => setRankingOpen(false)}
         footer={<Button block onClick={() => setRankingOpen(false)}>关闭</Button>}
       >

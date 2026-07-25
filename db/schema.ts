@@ -46,6 +46,8 @@ export const users = mysqlTable("users", {
   profileShowPhotos: boolean("profileShowPhotos").default(true).notNull(),
   /** 主页是否展示近期心情 */
   profileShowMood: boolean("profileShowMood").default(false).notNull(),
+  /** 是否出现在别人的「也在散步的人」候选人列表中（隐私控制） */
+  showInWalkers: boolean("showInWalkers").default(true).notNull(),
 });
 
 export type User = typeof users.$inferSelect;

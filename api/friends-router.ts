@@ -87,7 +87,7 @@ export const friendsRouter = createRouter({
       if (u.id === ctx.user.id) continue;
       if (friendIds.has(u.id)) {
         friends.push(await toPartner(u));
-      } else if (!pendingIds.has(u.id)) {
+      } else if (!pendingIds.has(u.id) && u.showInWalkers) {
         candidates.push(await toPartner(u));
       }
     }

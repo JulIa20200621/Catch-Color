@@ -653,7 +653,7 @@ export default function AnimalCarePanel() {
             >
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-[15px]">
                 {f.avatar?.startsWith('/') || f.avatar?.startsWith('http') ? (
-                  <img src={f.avatar} alt={f.name} className="h-9 w-9 rounded-full object-contain" />
+                  <img src={f.avatar} alt={f.name} className="h-9 w-9 rounded-full object-cover" />
                 ) : (
                   f.avatar ?? f.name.slice(0, 1)
                 )}

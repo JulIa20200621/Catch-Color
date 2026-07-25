@@ -122,7 +122,7 @@ function MiniAvatar({ name, avatar, ring }: { name: string; avatar: string | nul
       <img
         src={avatar}
         alt={name}
-        className="h-9 w-9 rounded-full bg-white object-contain"
+        className="h-9 w-9 rounded-full bg-white object-cover"
         style={{ boxShadow: `0 0 0 2.5px ${ring}` }}
       />
     );

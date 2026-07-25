@@ -32,13 +32,24 @@ export const prefsRouter = createRouter({
       return { ok: true };
     }),
 
-  /** 设置是否展示「也在散步的人」板块 */
+  /** 设置是否展示「也在散步的人」板块（控制自己是否看到该板块） */
   setShowWalkers: authedQuery
     .input(z.object({ show: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       await getDb()
         .update(users)
         .set({ showWalkers: input.show })
+        .where(eq(users.id, ctx.user.id));
+      return { ok: true, show: input.show };
+    }),
+
+  /** 设置是否出现在别人的「也在散步的人」候选人列表中（隐私控制） */
+  setShowInWalkers: authedQuery
+    .input(z.object({ show: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      await getDb()
+        .update(users)
+        .set({ showInWalkers: input.show })
         .where(eq(users.id, ctx.user.id));
       return { ok: true, show: input.show };
     }),

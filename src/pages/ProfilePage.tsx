@@ -63,8 +63,12 @@ export default function ProfilePage() {
 
   /* 伙伴页设置：也在散步的人 / 默认排行榜 */
   const showWalkers = user?.showWalkers ?? true;
+  const showInWalkers = user?.showInWalkers ?? true;
   const defaultRanking = user?.defaultRanking ?? 'global';
   const setShowWalkersMut = trpc.prefs.setShowWalkers.useMutation({
+    onSuccess: () => utils.auth.me.invalidate(),
+  });
+  const setShowInWalkersMut = trpc.prefs.setShowInWalkers.useMutation({
     onSuccess: () => utils.auth.me.invalidate(),
   });
   const setDefaultRankingMut = trpc.prefs.setDefaultRanking.useMutation({
@@ -154,7 +158,7 @@ export default function ProfilePage() {
         >
           <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#B2CCE2]">
             {user?.avatar ? (
-              <img src={user.avatar} alt={displayName} className="h-full w-full object-contain" />
+              <img src={user.avatar} alt={displayName} className="h-full w-full object-cover" />
             ) : (
               <span className="text-3xl font-semibold text-[#3b3b3e]">{displayName.slice(0, 1)}</span>
             )}
@@ -281,7 +285,7 @@ export default function ProfilePage() {
               >
                 <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-[#B2CCE2]">
                   {user?.avatar ? (
-                    <img src={user.avatar} alt={displayName} className="h-full w-full object-contain" />
+                    <img src={user.avatar} alt={displayName} className="h-full w-full object-cover" />
                   ) : (
                     <span className="text-lg font-semibold text-[#3b3b3e]">{displayName.slice(0, 1)}</span>
                   )}
@@ -406,6 +410,16 @@ export default function ProfilePage() {
                 <Switch
                   checked={showWalkers}
                   onChange={(v) => setShowWalkersMut.mutate({ show: v })}
+                />
+              </div>
+              <div className="flex items-center justify-between border-t border-black/5 pt-3">
+                <div>
+                  <p className="text-[12px] font-medium">出现在别人的「也在散步的人」</p>
+                  <p className="mt-0.5 text-[10px] font-medium opacity-60">关闭后其他人看不到你的散步状态</p>
+                </div>
+                <Switch
+                  checked={showInWalkers}
+                  onChange={(v) => setShowInWalkersMut.mutate({ show: v })}
                 />
               </div>
               <div className="border-t border-black/5 pt-3">

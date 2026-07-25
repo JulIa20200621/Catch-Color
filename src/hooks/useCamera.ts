@@ -19,12 +19,13 @@ export function useCamera() {
       }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          // 竖版流：横版 16:9 流塞进竖屏容器 cover 会等效放大 2 倍多（用户反馈倍率过高）
+          // 3:4 竖版流：利用 4:3 传感器的更大视野（比 9:16 宽约 33%），
+          // 同时与取景器容器比例接近，object-cover 裁切最小
           video: {
             facingMode: facing,
             width: { ideal: 1080 },
-            height: { ideal: 1920 },
-            aspectRatio: { ideal: 9 / 16 },
+            height: { ideal: 1440 },
+            aspectRatio: { ideal: 3 / 4 },
           },
           audio: false,
         });
