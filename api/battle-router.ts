@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { and, asc, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { friendships, photos, pkBattles, trackPoints, users } from "@db/schema";
 import { authedQuery, createRouter } from "./middleware";
 import { checkAndUnlock } from "./achievement-router";
@@ -15,8 +15,8 @@ async function sideInfo(userId: number) {
 async function sideData(userId: number, since: Date, until?: Date) {
   const db = getDb();
   const photoCond = until
-    ? and(eq(photos.userId, userId), gte(photos.takenAt, since), lte(photos.takenAt, until))
-    : and(eq(photos.userId, userId), gte(photos.takenAt, since));
+    ? and(eq(photos.userId, userId), isNull(photos.deletedAt), gte(photos.takenAt, since), lte(photos.takenAt, until))
+    : and(eq(photos.userId, userId), isNull(photos.deletedAt), gte(photos.takenAt, since));
   const trackCond = until
     ? and(eq(trackPoints.userId, userId), gte(trackPoints.takenAt, since), lte(trackPoints.takenAt, until))
     : and(eq(trackPoints.userId, userId), gte(trackPoints.takenAt, since));

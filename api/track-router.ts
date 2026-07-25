@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { and, asc, eq, gte, isNotNull, lt } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lt } from "drizzle-orm";
 import { photos, trackPoints } from "@db/schema";
 import { authedQuery, createRouter } from "./middleware";
 import { getDb } from "./queries/connection";
@@ -101,6 +101,7 @@ export const trackRouter = createRouter({
           gte(photos.takenAt, since),
           isNotNull(photos.lat),
           isNotNull(photos.lng),
+          isNull(photos.deletedAt),
         ),
       );
     const geo = rows.filter((r) => r.lat != null && r.lng != null);

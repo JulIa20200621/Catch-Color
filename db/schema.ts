@@ -60,6 +60,18 @@ export const photos = mysqlTable("photos", {
   beijingObject: varchar("beijingObject", { length: 24 }),
   takenAt: timestamp("takenAt").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
+  /**
+   * 软删除时间（回收站机制）：
+   * - NULL = 正常可见
+   * - 非 NULL = 已进入回收站，相册/日记不再显示
+   * 回收站可见且可恢复的条件：deletedAt 非空 + purgedAt 为空 + deletedAt 在 7 天内
+   */
+  deletedAt: timestamp("deletedAt"),
+  /**
+   * 用户主动「清空回收站」的时间；为 NULL 表示未清空。
+   * 与 7 天过期一样：用户端不再显示、不可恢复，但数据保留备案（永不物理删除）。
+   */
+  purgedAt: timestamp("purgedAt"),
 });
 
 export type Photo = typeof photos.$inferSelect;

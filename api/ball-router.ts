@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import {
   animalStates,
@@ -142,7 +142,7 @@ export const ballRouter = createRouter({
       db
         .select({ colorId: photos.colorId, takenAt: photos.takenAt })
         .from(photos)
-        .where(eq(photos.userId, uid)),
+        .where(and(eq(photos.userId, uid), isNull(photos.deletedAt))),
       db
         .select()
         .from(colorBalls)
@@ -201,7 +201,7 @@ export const ballRouter = createRouter({
     const ph = await db
       .select({ colorId: photos.colorId, takenAt: photos.takenAt, sourceTag: photos.sourceTag })
       .from(photos)
-      .where(eq(photos.userId, uid));
+      .where(and(eq(photos.userId, uid), isNull(photos.deletedAt)));
     const todayPhotos = ph.filter((p) => bjDay(new Date(p.takenAt)) === today);
     if (todayPhotos.length === 0) {
       throw new TRPCError({ code: "BAD_REQUEST", message: "今天还没有拍到颜色，先去散步吧" });
@@ -245,7 +245,7 @@ export const ballRouter = createRouter({
     const ph = await getDb()
       .select({ colorId: photos.colorId, sourceTag: photos.sourceTag })
       .from(photos)
-      .where(eq(photos.userId, ctx.user.id));
+      .where(and(eq(photos.userId, ctx.user.id), isNull(photos.deletedAt)));
 
     /* colorId → tag → count，取每色最高 */
     const byColor = new Map<string, Map<string, number>>();
@@ -330,7 +330,7 @@ export const ballRouter = createRouter({
         const ph = await db
           .select({ colorId: photos.colorId })
           .from(photos)
-          .where(eq(photos.userId, uid));
+          .where(and(eq(photos.userId, uid), isNull(photos.deletedAt)));
         const count = ph.filter((p) => p.colorId === animalColor).length;
         if (count < need) {
           throw new TRPCError({ code: "FORBIDDEN", message: "这只伙伴还没解锁，先去收集它的颜色吧" });

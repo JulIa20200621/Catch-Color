@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { battles, friendRequests, friendships, photos, users } from "@db/schema";
 import { authedQuery, createRouter } from "./middleware";
 import { checkAndUnlock } from "./achievement-router";
@@ -31,12 +31,12 @@ async function ensureFriendCode(userId: number): Promise<string> {
   return code;
 }
 
-/** 某个用户的真实统计：今日颜色数 / 累计颜色种类 / 照片总数 / 连续散步天数 */
+/** 某个用户的真实统计：今日颜色数 / 累计颜色种类 / 照片总数 / 连续散步天数（均排除回收站照片） */
 async function statsOf(userId: number) {
   const rows = await getDb()
     .select({ colorId: photos.colorId, takenAt: photos.takenAt })
     .from(photos)
-    .where(eq(photos.userId, userId));
+    .where(and(eq(photos.userId, userId), isNull(photos.deletedAt)));
 
   const today = fmtDay(new Date());
   const days = new Set(rows.map((r) => fmtDay(new Date(r.takenAt))));

@@ -1,4 +1,4 @@
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import {
   animalStates,
   bingos,
@@ -79,7 +79,7 @@ async function computeStats(userId: number): Promise<AchStats> {
         isSky: photos.isSky,
       })
       .from(photos)
-      .where(eq(photos.userId, userId)),
+      .where(and(eq(photos.userId, userId), isNull(photos.deletedAt))),
     db
       .select({ lat: trackPoints.lat, lng: trackPoints.lng, takenAt: trackPoints.takenAt })
       .from(trackPoints)
