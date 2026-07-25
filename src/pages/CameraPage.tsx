@@ -31,7 +31,7 @@ export default function CameraPage() {
   const [shotCount, setShotCount] = useState(0); // 单色模式：已拍张数
   const [collected, setCollected] = useState<string[]>([]); // 多色模式：已收集颜色
   const [flash, setFlash] = useState(false);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(0);
   const [captured, setCaptured] = useState<string | null>(null); // 识别到的颜色 id
   const [pendingImage, setPendingImage] = useState<string | null>(null); // 实拍帧
   const [pendingRgb, setPendingRgb] = useState<[number, number, number] | null>(null);
