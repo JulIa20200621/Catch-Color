@@ -8,6 +8,25 @@ export function useCamera() {
   const [error, setError] = useState<string | null>(null);
   const [facing, setFacing] = useState<'environment' | 'user'>('environment');
   const [torch, setTorch] = useState(false);
+  const [resumeVersion, setResumeVersion] = useState(0);
+
+  // Android WebView 可能在前后台切换后保留“假活”的视频轨道；恢复时重建流。
+  useEffect(() => {
+    let resumeTimer: number | null = null;
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (resumeTimer !== null) window.clearTimeout(resumeTimer);
+      resumeTimer = window.setTimeout(() => {
+        setResumeVersion((version) => version + 1);
+        resumeTimer = null;
+      }, 250);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      if (resumeTimer !== null) window.clearTimeout(resumeTimer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,7 +76,7 @@ export function useCamera() {
       setReady(false);
       setTorch(false);
     };
-  }, [facing]);
+  }, [facing, resumeVersion]);
 
   const switchFacing = () =>
     setFacing((f) => (f === 'environment' ? 'user' : 'environment'));
