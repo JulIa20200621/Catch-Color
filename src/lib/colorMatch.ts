@@ -76,9 +76,16 @@ export function captureVideoFrame(video: HTMLVideoElement, zoom = 1): CapturedFr
   const vh = video.videoHeight;
   if (!vw || !vh) return null;
 
-  // 数码变焦：按 zoom 裁切中心区域（与预览缩放一致）
-  const cropW = vw / zoom;
-  const cropH = vh / zoom;
+  // 先按取景器比例居中裁切横屏流，再应用数码变焦，保证拍摄内容与预览一致。
+  const previewAspect = video.clientWidth / video.clientHeight;
+  let visibleW = vw;
+  let visibleH = vh;
+  if (Number.isFinite(previewAspect) && previewAspect > 0) {
+    if (vw / vh > previewAspect) visibleW = vh * previewAspect;
+    else visibleH = vw / previewAspect;
+  }
+  const cropW = visibleW / zoom;
+  const cropH = visibleH / zoom;
   const cropX = (vw - cropW) / 2;
   const cropY = (vh - cropH) / 2;
 

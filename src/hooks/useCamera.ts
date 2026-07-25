@@ -38,13 +38,12 @@ export function useCamera() {
       }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          // 3:4 竖版流：利用 4:3 传感器的更大视野（比 9:16 宽约 33%），
-          // 同时与取景器容器比例接近，object-cover 裁切最小
+          // Android WebView 常固定提供横屏流；前端以 object-cover 居中裁剪为竖版取景。
           video: {
             facingMode: facing,
-            width: { ideal: 1080 },
-            height: { ideal: 1440 },
-            aspectRatio: { ideal: 3 / 4 },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+            aspectRatio: { ideal: 16 / 9 },
           },
           audio: false,
         });

@@ -296,12 +296,12 @@ export default function CameraPage() {
         </div>
       )}
 
-      {/* 取景器：容器固定为相机 3:4 原生比例，完整画幅显示时不再产生上下留白 */}
+      {/* 取景器：保持原有纵向占位；横屏相机流居中裁剪为竖版画幅 */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5 }}
-        className="relative mt-3 aspect-[3/4] w-full shrink-0 overflow-hidden"
+        className="relative mt-3 flex-1 overflow-hidden"
         style={{ background: `linear-gradient(170deg, #f4f4f2 0%, ${color.soft} 160%)` }}
       >
         {/* 真实相机画面（前置镜头做镜像） */}
@@ -310,7 +310,7 @@ export default function CameraPage() {
           autoPlay
           playsInline
           muted
-          className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ${
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
             cam.ready ? 'opacity-100' : 'opacity-0'
           }`}
           style={{
