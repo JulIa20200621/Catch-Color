@@ -1,14 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Settings, ChevronRight } from 'lucide-react';
+import { Settings, ChevronRight, History, Trash2 } from 'lucide-react';
 import { Card, Title, Drawer, Switch, Button, Input, Notification, Divider } from 'animal-island-ui';
 import { COLORS } from '@/data/colors';
 import AchievementsSection from '@/components/AchievementsSection';
+import TrashCenter from '@/components/TrashCenter';
+import MoodHistory from '@/components/MoodHistory';
 import { ANIMALS, animalUnlockNeed } from '@/data/animals';
 import { USER, MOODS } from '@/data/friends';
 import { useAuth } from '@/hooks/useAuth';
 import { usePhotos } from '@/hooks/usePhotos';
 import { trpc } from '@/providers/trpc';
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const todayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
 
 const SHOOT_MODES = [
   { key: 'ask' as const, label: '每次问我' },
@@ -20,6 +28,8 @@ export default function ProfilePage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [calmMode, setCalmMode] = useState(true);
   const [mood, setMood] = useState<number | null>(null);
+  const [moodHistoryOpen, setMoodHistoryOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
   const { user, logout } = useAuth();
   const displayName = user?.name?.trim() || '色彩捕捉者';
 
@@ -75,8 +85,22 @@ export default function ProfilePage() {
     updateProfile.mutate({ name: editName.trim(), avatar: editAvatar });
   };
 
+  /* 心情打卡：从云端加载今天的心情，选择后持久化 */
+  const todayEntryQuery = trpc.diaries.getByDate.useQuery({ date: todayStr() });
+  const setMoodMut = trpc.diaries.setMood.useMutation({
+    onSuccess: () => {
+      utils.diaries.getByDate.invalidate({ date: todayStr() });
+      utils.diaries.listAll.invalidate();
+    },
+  });
+  useEffect(() => {
+    if (todayEntryQuery.isLoading) return;
+    setMood(todayEntryQuery.data ? todayEntryQuery.data.mood : null);
+  }, [todayEntryQuery.data, todayEntryQuery.isLoading]);
+
   const pickMood = (i: number) => {
     setMood(i);
+    setMoodMut.mutate({ date: todayStr(), mood: i });
     Notification.success({ message: MOODS[i].desc, position: 'top' });
   };
 
@@ -137,7 +161,15 @@ export default function ProfilePage() {
         {calmMode && (
           <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="mt-8">
             <Card color="app-blue">
-              <p className="font-round text-[13px] font-semibold">今天散步后，心情怎么样？</p>
+              <div className="flex items-center justify-between">
+                <p className="font-round text-[13px] font-semibold">今天散步后，心情怎么样？</p>
+                <button
+                  onClick={() => setMoodHistoryOpen(true)}
+                  className="flex items-center gap-0.5 font-round text-[10px] font-semibold text-[#5b8ec4]"
+                >
+                  <History size={11} /> 轨迹
+                </button>
+              </div>
               <div className="mt-3 flex justify-between">
                 {MOODS.map((m, i) => (
                   <motion.button
@@ -287,6 +319,26 @@ export default function ProfilePage() {
             </div>
           </div>
 
+          {/* 数据管理：回收站 */}
+          <div>
+            <p className="font-round text-[12px] font-semibold opacity-70">数据管理</p>
+            <button
+              onClick={() => {
+                setSettingsOpen(false);
+                setTrashOpen(true);
+              }}
+              className="mt-2 flex w-full items-center justify-between rounded-2xl bg-white/60 px-4 py-3"
+            >
+              <span className="flex items-center gap-2 text-[12px] font-medium">
+                <Trash2 size={13} className="text-[#9d9da2]" />
+                回收站
+              </span>
+              <span className="flex items-center gap-1 text-[10px] font-medium text-[#9d9da2]">
+                7 天内可恢复 <ChevronRight size={12} className="opacity-40" />
+              </span>
+            </button>
+          </div>
+
           <Divider />
 
           {/* 压力改善模式 */}
@@ -341,6 +393,12 @@ export default function ProfilePage() {
           <p className="text-center text-[10px] font-medium text-[#b4a88e]">Color Catch · 原型 v0.4</p>
         </div>
       </Drawer>
+
+      {/* 回收站（恢复中心） */}
+      <TrashCenter open={trashOpen} onClose={() => setTrashOpen(false)} />
+
+      {/* 心情轨迹（历史） */}
+      <MoodHistory open={moodHistoryOpen} onClose={() => setMoodHistoryOpen(false)} />
     </div>
   );
 }
