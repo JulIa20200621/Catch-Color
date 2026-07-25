@@ -282,7 +282,7 @@ export default function AlbumPage() {
 
       {/* 全屏照片详情 */}
       <AnimatePresence>
-        {selected && <PhotoDetail photo={selected} onClose={() => setSelected(null)} />}
+        {selected && <PhotoDetail photo={selected} photos={enrichedPhotos} onPhotoChange={setSelected} onClose={() => setSelected(null)} />}
       </AnimatePresence>
 
       {/* 拼接工坊 */}

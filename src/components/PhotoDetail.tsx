@@ -154,9 +154,13 @@ const RATIOS: { key: Ratio; cls: string }[] = [
 /** 全屏照片详情：贴纸 / 编辑 / 分享 / 删除 */
 export default function PhotoDetail({
   photo,
+  photos = [photo],
+  onPhotoChange,
   onClose,
 }: {
   photo: EnrichedPhoto;
+  photos?: EnrichedPhoto[];
+  onPhotoChange?: (photo: EnrichedPhoto) => void;
   onClose: () => void;
 }) {
   const [stickers, setStickers] = useState<StickerItem[]>([]);
@@ -180,13 +184,32 @@ export default function PhotoDetail({
   const [previewPos, setPreviewPos] = useState({ x: 0, y: 0 });
   const previewPointers = useRef(new Map<number, { x: number; y: number }>());
   const previewGesture = useRef<
-    | { kind: 'drag'; x: number; y: number; baseX: number; baseY: number }
+    | { kind: 'drag'; x: number; y: number; baseX: number; baseY: number; browsing: boolean }
     | { kind: 'pinch'; distance: number; scale: number; baseX: number; baseY: number }
     | null
   >(null);
   const previewDistance = () => {
     const [first, second] = [...previewPointers.current.values()];
     return Math.hypot(second.x - first.x, second.y - first.y);
+  };
+  const currentIndex = Math.max(0, photos.findIndex((item) => item.id === photo.id));
+  const [browserOffset, setBrowserOffset] = useState(0);
+  const [browserDirection, setBrowserDirection] = useState<1 | -1>(1);
+  const resetPreview = () => {
+    setPreviewScale(1);
+    setPreviewPos({ x: 0, y: 0 });
+    setBrowserOffset(0);
+    previewPointers.current.clear();
+    previewGesture.current = null;
+  };
+  const switchPhoto = (direction: -1 | 1) => {
+    const next = photos[currentIndex + direction];
+    if (!next) return;
+    setBrowserDirection(direction);
+    resetPreview();
+    setStickers([]);
+    setSelected(null);
+    onPhotoChange?.(next);
   };
 
   /* 贴纸池：真实已解锁的动物（基础 1 张/色、新居民 10 张/色）+ 成就奖励 emoji 贴纸 */
@@ -451,7 +474,7 @@ export default function PhotoDetail({
       <div className="flex items-center justify-between px-5 pt-3">
         <div>
           <p className="font-round text-lg font-semibold text-[#3b3b3e]">{photo.color.name}</p>
-          <p className="text-[11px] font-medium tracking-widest text-[#9d9da2]">{photo.color.hex}</p>
+          <p className="text-[11px] font-medium tracking-widest text-[#9d9da2]">{photo.color.hex} · {currentIndex + 1}/{photos.length}</p>
         </div>
         <button
           onClick={onClose}
@@ -471,7 +494,7 @@ export default function PhotoDetail({
           previewPointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
           if (previewPointers.current.size === 1) {
             previewGesture.current = {
-              kind: 'drag', x: event.clientX, y: event.clientY, baseX: previewPos.x, baseY: previewPos.y,
+              kind: 'drag', x: event.clientX, y: event.clientY, baseX: previewPos.x, baseY: previewPos.y, browsing: previewScale === 1,
             };
           } else if (previewPointers.current.size === 2) {
             previewGesture.current = {
@@ -486,11 +509,21 @@ export default function PhotoDetail({
           if (!gesture) return;
           if (gesture.kind === 'pinch' && previewPointers.current.size >= 2) {
             setPreviewScale(Math.min(4, Math.max(1, gesture.scale * (previewDistance() / Math.max(gesture.distance, 1)))));
-          } else if (gesture.kind === 'drag' && previewScale > 1) {
-            setPreviewPos({ x: gesture.baseX + event.clientX - gesture.x, y: gesture.baseY + event.clientY - gesture.y });
+          } else if (gesture.kind === 'drag') {
+            const dx = event.clientX - gesture.x;
+            const dy = event.clientY - gesture.y;
+            if (gesture.browsing) setBrowserOffset(dx);
+            else setPreviewPos({ x: gesture.baseX + dx, y: gesture.baseY + dy });
           }
         }}
         onPointerUp={(event) => {
+          const gesture = previewGesture.current;
+          if (gesture?.kind === 'drag' && gesture.browsing) {
+            const dx = event.clientX - gesture.x;
+            const threshold = Math.min(80, (areaRef.current?.clientWidth ?? 320) * 0.18);
+            if (Math.abs(dx) > threshold) switchPhoto(dx < 0 ? 1 : -1);
+            else setBrowserOffset(0);
+          }
           previewPointers.current.delete(event.pointerId);
           if (previewPointers.current.size === 0) previewGesture.current = null;
         }}
@@ -503,13 +536,19 @@ export default function PhotoDetail({
           setPreviewPos({ x: 0, y: 0 });
         }}
       >
-        <motion.div
-          className="pointer-events-none w-full origin-center"
-          animate={{ scale: previewScale, x: previewPos.x, y: previewPos.y }}
-          transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-        >
-          <PhotoThumb photo={photo} fit="contain" className="block h-auto w-full" />
-        </motion.div>
+        <AnimatePresence initial={false} custom={browserDirection} mode="popLayout">
+          <motion.div
+            key={photo.id}
+            custom={browserDirection}
+            initial={(direction) => ({ x: direction * 36, opacity: 0 })}
+            animate={{ scale: previewScale, x: previewPos.x + browserOffset, y: previewPos.y, opacity: 1 }}
+            exit={(direction) => ({ x: direction * -36, opacity: 0 })}
+            transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+            className="pointer-events-none w-full origin-center"
+          >
+            <PhotoThumb photo={photo} fit="contain" className="block h-auto w-full" />
+          </motion.div>
+        </AnimatePresence>
         {stickers.map((st) => (
           <StickerView
             key={st.key}
