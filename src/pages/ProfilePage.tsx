@@ -6,7 +6,7 @@ import { COLORS } from '@/data/colors';
 import AchievementsSection from '@/components/AchievementsSection';
 import TrashCenter from '@/components/TrashCenter';
 import MoodHistory from '@/components/MoodHistory';
-import { ANIMALS, animalUnlockNeed } from '@/data/animals';
+import { ANIMALS, animalUnlockNeed, type Animal } from '@/data/animals';
 import { USER, MOODS } from '@/data/friends';
 import { useAuth } from '@/hooks/useAuth';
 import { usePhotos } from '@/hooks/usePhotos';
@@ -60,6 +60,28 @@ export default function ProfilePage() {
     },
   });
   const shootMode = user?.shootMode ?? 'ask';
+
+  /* 伙伴页设置：也在散步的人 / 默认排行榜 */
+  const showWalkers = user?.showWalkers ?? true;
+  const defaultRanking = user?.defaultRanking ?? 'global';
+  const setShowWalkersMut = trpc.prefs.setShowWalkers.useMutation({
+    onSuccess: () => utils.auth.me.invalidate(),
+  });
+  const setDefaultRankingMut = trpc.prefs.setDefaultRanking.useMutation({
+    onSuccess: () => utils.auth.me.invalidate(),
+  });
+
+  /* 主页可见性设置：控制他人查看我的主页时可见的内容 */
+  const profileShowStats = user?.profileShowStats ?? true;
+  const profileShowPalette = user?.profileShowPalette ?? true;
+  const profileShowPhotos = user?.profileShowPhotos ?? true;
+  const profileShowMood = user?.profileShowMood ?? false;
+  const setProfilePrivacyMut = trpc.prefs.setProfilePrivacy.useMutation({
+    onSuccess: () => utils.auth.me.invalidate(),
+  });
+  const togglePrivacy = (field: 'profileShowStats' | 'profileShowPalette' | 'profileShowPhotos' | 'profileShowMood', show: boolean) => {
+    setProfilePrivacyMut.mutate({ field, show });
+  };
 
   /* 编辑资料（头像 + 昵称） */
   const [editOpen, setEditOpen] = useState(false);
@@ -368,6 +390,67 @@ export default function ProfilePage() {
                   {m.label}
                   {shootMode === m.key && <span>✓</span>}
                 </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 伙伴页设置 */}
+          <div>
+            <p className="font-round text-[12px] font-semibold opacity-70">伙伴页</p>
+            <div className="mt-2 space-y-3 rounded-2xl bg-white/60 px-4 py-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[12px] font-medium">显示「也在散步的人」</p>
+                  <p className="mt-0.5 text-[10px] font-medium opacity-60">关闭后伙伴页不再展示该板块</p>
+                </div>
+                <Switch
+                  checked={showWalkers}
+                  onChange={(v) => setShowWalkersMut.mutate({ show: v })}
+                />
+              </div>
+              <div className="border-t border-black/5 pt-3">
+                <p className="text-[12px] font-medium">默认排行榜</p>
+                <p className="mt-0.5 text-[10px] font-medium opacity-60">打开伙伴页时先看哪个榜</p>
+                <div className="mt-2 flex gap-2">
+                  {([['global', '全服榜'], ['friends', '好友榜']] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      onClick={() => setDefaultRankingMut.mutate({ type: key })}
+                      className={`flex-1 rounded-xl px-3 py-2 text-[11px] font-semibold transition-colors ${
+                        defaultRanking === key
+                          ? 'bg-[#3b3b3e] text-white'
+                          : 'bg-white/80 text-[#3b3b3e]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 主页可见性设置 */}
+          <div>
+            <p className="font-round text-[12px] font-semibold opacity-70">主页可见性</p>
+            <p className="mt-0.5 text-[10px] font-medium opacity-50">别人查看你的主页时，可以看到哪些内容</p>
+            <div className="mt-2 divide-y divide-black/5 rounded-2xl bg-white/60 px-4">
+              {([
+                { field: 'profileShowStats' as const, label: '散步数据', desc: '今日色 / 累计色 / 照片数 / 连续天数', checked: profileShowStats },
+                { field: 'profileShowPalette' as const, label: '专属色盘', desc: '已解锁的颜色种类', checked: profileShowPalette },
+                { field: 'profileShowPhotos' as const, label: '近期照片', desc: '最近 9 张色彩照片', checked: profileShowPhotos },
+                { field: 'profileShowMood' as const, label: '近期心情', desc: '最近 7 天的心情记录', checked: profileShowMood },
+              ]).map((item) => (
+                <div key={item.field} className="flex items-center justify-between py-3">
+                  <div className="min-w-0 flex-1 pr-3">
+                    <p className="text-[12px] font-medium">{item.label}</p>
+                    <p className="mt-0.5 text-[10px] font-medium opacity-60">{item.desc}</p>
+                  </div>
+                  <Switch
+                    checked={item.checked}
+                    onChange={(v) => togglePrivacy(item.field, v)}
+                  />
+                </div>
               ))}
             </div>
           </div>

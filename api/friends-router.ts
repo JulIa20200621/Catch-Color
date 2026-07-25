@@ -4,10 +4,7 @@ import { battles, friendRequests, friendships, photos, users } from "@db/schema"
 import { authedQuery, createRouter } from "./middleware";
 import { checkAndUnlock } from "./achievement-router";
 import { getDb } from "./queries/connection";
-
-const pad = (n: number) => String(n).padStart(2, "0");
-const fmtDay = (d: Date) =>
-  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+import { statsOf, computeStatsFromRows } from "./queries/stats";
 
 /** 确保用户有好友 ID（6 位数字，唯一），没有则现场分配 */
 async function ensureFriendCode(userId: number): Promise<string> {
@@ -29,33 +26,6 @@ async function ensureFriendCode(userId: number): Promise<string> {
   const code = String(Date.now() % 1000000).padStart(6, "0");
   await db.update(users).set({ friendCode: code }).where(eq(users.id, userId));
   return code;
-}
-
-/** 某个用户的真实统计：今日颜色数 / 累计颜色种类 / 照片总数 / 连续散步天数（均排除回收站照片） */
-async function statsOf(userId: number) {
-  const rows = await getDb()
-    .select({ colorId: photos.colorId, takenAt: photos.takenAt })
-    .from(photos)
-    .where(and(eq(photos.userId, userId), isNull(photos.deletedAt)));
-
-  const today = fmtDay(new Date());
-  const days = new Set(rows.map((r) => fmtDay(new Date(r.takenAt))));
-  const todayColors = new Set(
-    rows
-      .filter((r) => fmtDay(new Date(r.takenAt)) === today)
-      .map((r) => r.colorId),
-  ).size;
-  const colorKinds = new Set(rows.map((r) => r.colorId)).size;
-
-  let streak = 0;
-  const d = new Date();
-  if (!days.has(fmtDay(d))) d.setDate(d.getDate() - 1); // 今天还没拍，从昨天往前算
-  while (days.has(fmtDay(d))) {
-    streak += 1;
-    d.setDate(d.getDate() - 1);
-  }
-
-  return { todayColors, colorKinds, total: rows.length, streak };
 }
 
 async function toPartner(u: typeof users.$inferSelect) {
@@ -289,4 +259,62 @@ export const friendsRouter = createRouter({
       });
       return { myScore, friendScore };
     }),
+
+  /**
+   * 全服排行榜：高效实现——仅 2 条 SQL（全部用户 + 全部未删除照片），
+   * 内存分组计算统计，按今日颜色数降序、累计色种类次序排序。
+   * 返回 Top20 + 我的排名 + 我的统计。
+   */
+  globalRanking: authedQuery.query(async ({ ctx }) => {
+    const db = getDb();
+    const [allUsers, allPhotos] = await Promise.all([
+      db.select().from(users),
+      db
+        .select({
+          userId: photos.userId,
+          colorId: photos.colorId,
+          takenAt: photos.takenAt,
+        })
+        .from(photos)
+        .where(isNull(photos.deletedAt)),
+    ]);
+
+    /* 按 userId 分组照片 */
+    const photosByUser = new Map<number, { colorId: string; takenAt: Date }[]>();
+    for (const p of allPhotos) {
+      let arr = photosByUser.get(p.userId);
+      if (!arr) {
+        arr = [];
+        photosByUser.set(p.userId, arr);
+      }
+      arr.push({ colorId: p.colorId, takenAt: p.takenAt });
+    }
+
+    const ranked = allUsers
+      .map((u) => {
+        const rows = photosByUser.get(u.id) ?? [];
+        const stats = computeStatsFromRows(rows);
+        return {
+          id: u.id,
+          name: u.name?.trim() || "色彩捕捉者",
+          avatar: u.avatar,
+          ...stats,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.todayColors - a.todayColors || b.colorKinds - a.colorKinds,
+      );
+
+    const myIndex = ranked.findIndex((r) => r.id === ctx.user.id);
+    return {
+      top: ranked.slice(0, 20),
+      myRank: myIndex >= 0 ? myIndex + 1 : null,
+      totalUsers: ranked.length,
+      me:
+        myIndex >= 0
+          ? ranked[myIndex]
+          : null,
+    };
+  }),
 });

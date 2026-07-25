@@ -10,6 +10,7 @@ import {
   unique,
   double,
   mediumtext,
+  boolean,
 } from "drizzle-orm/mysql-core";
 
 export const users = mysqlTable("users", {
@@ -30,8 +31,21 @@ export const users = mysqlTable("users", {
   lastSignInAt: timestamp("lastSignInAt").defaultNow().notNull(),
   /** 拍摄模式偏好：ask=每次都问 / single=一个颜色拍多张 / multi=收集不同颜色 */
   shootMode: varchar("shootMode", { length: 16 }).default("ask").notNull(),
+  /** 是否在伙伴页展示「也在散步的人」板块 */
+  showWalkers: boolean("showWalkers").default(true).notNull(),
+  /** 排行榜默认展示类别：friends=好友榜 / global=全服榜 */
+  defaultRanking: varchar("defaultRanking", { length: 8 }).default("global").notNull(),
   /** 好友 ID（6 位数字，唯一，用于搜索添加好友），首次访问时分配 */
   friendCode: varchar("friendCode", { length: 8 }).unique(),
+  /* ---------- 个人主页隐私设置（控制他人查看我的主页时可见的内容） ---------- */
+  /** 主页是否展示统计数据（今日色/累计色/照片数/连续天数） */
+  profileShowStats: boolean("profileShowStats").default(true).notNull(),
+  /** 主页是否展示已解锁色盘 */
+  profileShowPalette: boolean("profileShowPalette").default(true).notNull(),
+  /** 主页是否展示近期照片（最近 9 张） */
+  profileShowPhotos: boolean("profileShowPhotos").default(true).notNull(),
+  /** 主页是否展示近期心情 */
+  profileShowMood: boolean("profileShowMood").default(false).notNull(),
 });
 
 export type User = typeof users.$inferSelect;

@@ -11,6 +11,8 @@ import BingoActivity from '@/components/BingoActivity';
 import BeijingActivity from '@/components/BeijingActivity';
 import { getColor, COLORS } from '@/data/colors';
 import { trpc } from '@/providers/trpc';
+import { useAuth } from '@/hooks/useAuth';
+import { useProfileModal } from '@/providers/ProfileModalProvider';
 import { usePhotos } from '@/hooks/usePhotos';
 import { compressImageFile } from '@/lib/imageFile';
 
@@ -19,7 +21,7 @@ const MEDALS = ['🥇', '🥈', '🥉'];
 /** input-otp 单格：数字 / 伪光标 / 空 */
 function OtpSlot({ char, hasFakeCaret }: { char?: string; hasFakeCaret?: boolean }) {
   return (
-    <div className="flex h-10 w-9 items-center justify-center rounded-lg border border-[#e8e2ce] bg-[#fdfbf2] font-round text-[15px] font-semibold text-[#3b3b3e]">
+    <div className="flex h-10 flex-1 items-center justify-center rounded-lg border border-[#e8e2ce] bg-[#fdfbf2] font-round text-[15px] font-semibold text-[#3b3b3e]">
       {char ?? (hasFakeCaret ? <motion.span animate={{ opacity: [1, 0] }} transition={{ repeat: Infinity, duration: 0.8 }} className="h-4 w-0.5 bg-[#3b3b3e]" /> : null)}
     </div>
   );
@@ -29,6 +31,7 @@ function OtpSlot({ char, hasFakeCaret }: { char?: string; hasFakeCaret?: boolean
 const FriendRow = memo(function FriendRow({
   name,
   avatar,
+  userId,
   total,
   colorKinds,
   todayColors,
@@ -36,9 +39,11 @@ const FriendRow = memo(function FriendRow({
   isMe,
   activeBattle,
   onPk,
+  onOpenProfile,
 }: {
   name: string;
   avatar: string | null;
+  userId: number;
   total: number;
   colorKinds: number;
   todayColors: number;
@@ -46,11 +51,12 @@ const FriendRow = memo(function FriendRow({
   isMe?: boolean;
   activeBattle: boolean;
   onPk: () => void;
+  onOpenProfile: (id: number) => void;
 }) {
   const dots = COLORS.slice(name.length % 3, name.length % 3 + Math.max(todayColors, 1)).slice(0, 5);
   return (
     <div className={`flex items-center gap-2.5 rounded-2xl px-3 py-2 ${isMe ? 'bg-[#eef4e8] ring-1 ring-[#8ac68a]' : 'bg-white/60'}`}>
-      <Avatar name={name} emoji={avatar} size="h-9 w-9 text-base" />
+      <Avatar name={name} emoji={avatar} size="h-9 w-9 text-base" userId={userId} onOpenProfile={onOpenProfile} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
           <p className="truncate font-round text-[12px] font-semibold">{name}{isMe && <span className="ml-1 text-[9px] font-bold text-[#6b8a5b]">我</span>}</p>
@@ -93,19 +99,39 @@ function fmtTime(d: Date): string {
   return `${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** 头像：图片 URL / 本地路径 / emoji / 名字首字 */
-function Avatar({ name, emoji, size = 'h-8 w-8 text-sm' }: { name: string; emoji: string | null; size?: string }) {
-  if (emoji && (emoji.startsWith('http') || emoji.startsWith('/'))) {
-    return <img src={emoji} alt={name} className={`${size} shrink-0 rounded-full object-contain`} />;
-  }
-  return (
+/** 头像：图片 URL / 本地路径 / emoji / 名字首字。传入 userId 则可点击查看主页 */
+function Avatar({ name, emoji, size = 'h-8 w-8 text-sm', userId, onOpenProfile }: { name: string; emoji: string | null; size?: string; userId?: number; onOpenProfile?: (id: number) => void }) {
+  const inner = emoji && (emoji.startsWith('http') || emoji.startsWith('/')) ? (
+    <img src={emoji} alt={name} className={`${size} shrink-0 rounded-full object-contain`} />
+  ) : (
     <span className={`flex ${size} shrink-0 items-center justify-center rounded-full bg-white/80 font-semibold text-[#3b3b3e]`}>
       {emoji ?? name.slice(0, 1)}
     </span>
   );
+  if (userId !== undefined && onOpenProfile) {
+    return (
+      <motion.button
+        whileTap={{ scale: 0.88 }}
+        onClick={(e) => { e.stopPropagation(); onOpenProfile(userId); }}
+        className="shrink-0 rounded-full active:opacity-80"
+        aria-label={`查看 ${name} 的主页`}
+      >
+        {inner}
+      </motion.button>
+    );
+  }
+  return inner;
 }
 
 export default function PartnerPage() {
+  const { user } = useAuth();
+  const showWalkers = user?.showWalkers ?? true;
+  const defaultRanking = user?.defaultRanking ?? 'global';
+  const { openProfile } = useProfileModal();
+
+  /* 排行榜 Tab：全服 / 好友，默认值跟随用户设置 */
+  const [rankingTab, setRankingTab] = useState<'global' | 'friends'>(defaultRanking);
+
   const [addOpen, setAddOpen] = useState(false);
 
   const [arenaId, setArenaId] = useState<number | null>(null); // 打开的 PK 战场
@@ -222,7 +248,25 @@ export default function PartnerPage() {
     ];
     return rows.sort((a, b) => b.todayColors - a.todayColors);
   }, [overview, friends]);
-  const maxColors = Math.max(ranking[0]?.todayColors ?? 5, 1);
+
+  /* ---------- 全服榜（云端，仅切到全服 Tab 时拉取） ---------- */
+  const globalRankingQuery = trpc.friends.globalRanking.useQuery(undefined, {
+    enabled: rankingTab === 'global',
+  });
+  const globalRanking = useMemo(() => {
+    const data = globalRankingQuery.data;
+    if (!data) return [];
+    return data.top.map((r) => ({
+      ...r,
+      isMe: r.id === (overview?.me.id ?? -1),
+    }));
+  }, [globalRankingQuery.data, overview?.me.id]);
+  const globalMyRank = globalRankingQuery.data?.myRank ?? null;
+  const globalTotalUsers = globalRankingQuery.data?.totalUsers ?? 0;
+
+  /** 当前 Tab 使用的榜单数据 */
+  const activeRanking = rankingTab === 'global' ? globalRanking : ranking;
+  const maxColors = Math.max(activeRanking[0]?.todayColors ?? 5, 1);
 
   /** 好友列表本地搜索（按名字过滤，性能：useMemo 避免每次渲染重算） */
   const filteredFriends = useMemo(() => {
@@ -232,8 +276,8 @@ export default function PartnerPage() {
   }, [friends, friendQuery]);
 
   /** 榜单前 20 名（领奖台取前 3，完整榜单取前 20） */
-  const topRanking = useMemo(() => ranking.slice(0, 20), [ranking]);
-  const podium = useMemo(() => ranking.slice(0, 3), [ranking]);
+  const topRanking = useMemo(() => activeRanking.slice(0, 20), [activeRanking]);
+  const podium = useMemo(() => activeRanking.slice(0, 3), [activeRanking]);
 
   const dotsOf = (name: string, count: number) => {
     const offset = name.length * 3;
@@ -441,7 +485,26 @@ export default function PartnerPage() {
                         <Trophy size={11} /> 查看榜单
                       </button>
                     </div>
-                    {podium.length > 0 ? (
+                    {/* 全服 / 好友 榜切换 */}
+                    <div className="mt-2.5 flex gap-1.5">
+                      {([['global', '全服'], ['friends', '好友']] as const).map(([key, label]) => (
+                        <button
+                          key={key}
+                          onClick={() => setRankingTab(key)}
+                          className={`rounded-full px-3 py-1 text-[10px] font-semibold transition-colors ${
+                            rankingTab === key
+                              ? 'bg-[#3b3b3e] text-white'
+                              : 'bg-white/70 text-[#3b3b3e]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    {rankingTab === 'global' && globalRankingQuery.isLoading && (
+                      <p className="mt-3 text-center text-[11px] font-medium opacity-60">全服榜加载中…</p>
+                    )}
+                    {!(rankingTab === 'global' && globalRankingQuery.isLoading) && podium.length > 0 ? (
                       <div className="mt-3 grid grid-cols-3 gap-2">
                         {podium.map((r, i) => (
                           <motion.div
@@ -455,7 +518,7 @@ export default function PartnerPage() {
                           >
                             <span className="text-lg">{MEDALS[i]}</span>
                             <span className={`mt-1 rounded-full ${r.isMe ? 'ring-2 ring-[#8ac68a]' : ''}`}>
-                              <Avatar name={r.name} emoji={r.avatar} size="h-10 w-10 text-base" />
+                              <Avatar name={r.name} emoji={r.avatar} size="h-10 w-10 text-base" userId={r.id} onOpenProfile={openProfile} />
                             </span>
                             <p className="mt-1.5 max-w-full truncate font-round text-[11px] font-semibold">{r.name}</p>
                             <p className="font-round text-[15px] font-bold text-[#3b3b3e]">{r.todayColors}</p>
@@ -464,13 +527,15 @@ export default function PartnerPage() {
                         ))}
                       </div>
                     ) : (
-                      <p className="mt-3 text-center text-[11px] font-medium opacity-60">还没有排名数据，去拍几张颜色吧 🐾</p>
+                      !(rankingTab === 'global' && globalRankingQuery.isLoading) && (
+                        <p className="mt-3 text-center text-[11px] font-medium opacity-60">还没有排名数据，去拍几张颜色吧 🐾</p>
+                      )
                     )}
                   </Card>
 
                   {/* 搜索好友 + 添加 / 多人 PK */}
-                  <div className="flex items-center gap-2">
-                    <div className="flex flex-1 items-center gap-1.5 rounded-full border border-[#e8e2ce] bg-[#fdfbf2] px-3 py-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full border border-[#e8e2ce] bg-[#fdfbf2] px-3 py-1.5">
                       <Search size={13} className="shrink-0 text-[#9d9da2]" />
                       <input
                         value={friendQuery}
@@ -484,8 +549,8 @@ export default function PartnerPage() {
                         </button>
                       )}
                     </div>
-                    <Button icon={<UserPlus size={13} />} onClick={() => setAddOpen(true)}>添加</Button>
-                    <Button icon={<Crown size={13} />} onClick={() => setVipOpen(true)}>多人PK</Button>
+                    <Button size="small" icon={<UserPlus size={12} />} onClick={() => setAddOpen(true)}>添加</Button>
+                    <Button size="small" icon={<Crown size={12} />} onClick={() => setVipOpen(true)}>PK</Button>
                   </div>
 
                   {/* 紧凑好友列表（memo + key 稳定，大量好友也流畅） */}
@@ -494,6 +559,7 @@ export default function PartnerPage() {
                       {filteredFriends.map((f) => (
                         <FriendRow
                           key={f.id}
+                          userId={f.id}
                           name={f.name}
                           avatar={f.avatar}
                           total={f.total}
@@ -502,6 +568,7 @@ export default function PartnerPage() {
                           streak={f.streak}
                           activeBattle={!!activeBattle}
                           onPk={() => pkAction(f)}
+                          onOpenProfile={openProfile}
                         />
                       ))}
                     </div>
@@ -517,8 +584,8 @@ export default function PartnerPage() {
                     )
                   )}
 
-                  {/* 可能认识的人（折叠） */}
-                  {candidates.length > 0 && (
+                  {/* 可能认识的人（折叠，可在设置中关闭） */}
+                  {showWalkers && candidates.length > 0 && (
                     <div className="rounded-2xl bg-white/40">
                       <button
                         onClick={() => setCandidatesOpen((v) => !v)}
@@ -540,7 +607,7 @@ export default function PartnerPage() {
                             <div className="space-y-2 px-3 pb-3">
                               {candidates.map((f) => (
                                 <div key={f.id} className="flex items-center gap-2.5 rounded-xl bg-white/60 px-3 py-2">
-                                  <Avatar name={f.name} emoji={f.avatar} size="h-8 w-8 text-sm" />
+                                  <Avatar name={f.name} emoji={f.avatar} size="h-8 w-8 text-sm" userId={f.id} onOpenProfile={openProfile} />
                                   <div className="min-w-0 flex-1">
                                     <p className="truncate font-round text-[11px] font-semibold">{f.name}</p>
                                     <p className="text-[9px] font-medium opacity-60">📷 {f.total} · 🔥 {f.streak}</p>
@@ -662,7 +729,7 @@ export default function PartnerPage() {
                       >
                         <Card>
                           <div className="flex items-center gap-2.5">
-                            <Avatar name={p.authorName} emoji={p.authorAvatar} />
+                            <Avatar name={p.authorName} emoji={p.authorAvatar} userId={p.userId} onOpenProfile={openProfile} />
                             <p className="flex-1 font-round text-[12px] font-semibold">{p.authorName}</p>
                             <span className="text-[10px] font-medium opacity-60">{fmtTime(new Date(p.createdAt))}</span>
                           </div>
@@ -730,7 +797,7 @@ export default function PartnerPage() {
               <p className="text-[10px] font-semibold text-[#a88a3b]">💌 收到的好友申请</p>
               {incoming.map((r) => (
                 <div key={r.requestId} className="flex items-center gap-2.5">
-                  <Avatar name={r.name} emoji={r.avatar} size="h-9 w-9 text-base" />
+                  <Avatar name={r.name} emoji={r.avatar} size="h-9 w-9 text-base" userId={r.id} onOpenProfile={openProfile} />
                   <div className="min-w-0 flex-1">
                     <p className="font-round text-[12px] font-semibold">{r.name}</p>
                     <p className="text-[9px] font-medium opacity-60">📷 {r.total} · 连续 {r.streak} 天</p>
@@ -752,7 +819,7 @@ export default function PartnerPage() {
               <p className="text-[10px] font-semibold opacity-50">我发出的申请</p>
               {outgoing.map((r) => (
                 <div key={r.requestId} className="flex items-center gap-2.5">
-                  <Avatar name={r.name} emoji={r.avatar} size="h-9 w-9 text-base" />
+                  <Avatar name={r.name} emoji={r.avatar} size="h-9 w-9 text-base" userId={r.id} onOpenProfile={openProfile} />
                   <p className="flex-1 font-round text-[12px] font-semibold">{r.name}</p>
                   <span className="rounded-full bg-white/70 px-2.5 py-1 text-[9px] font-semibold opacity-60">等待对方通过</span>
                 </div>
@@ -777,9 +844,9 @@ export default function PartnerPage() {
               onChange={setSearchCode}
               maxLength={6}
               pattern={REGEXP_ONLY_DIGITS}
-              containerClassName="justify-center"
+              containerClassName="w-full"
               render={({ slots }) => (
-                <div className="flex gap-1.5">
+                <div className="flex w-full gap-1">
                   {slots.map((slot, idx) => (
                     <OtpSlot key={idx} char={slot.char} hasFakeCaret={slot.hasFakeCaret} />
                   ))}
@@ -795,7 +862,7 @@ export default function PartnerPage() {
                 <p className="py-1 text-center text-[11px] font-medium opacity-60">搜索中…</p>
               ) : searchQuery.data ? (
                 <div className="flex items-center gap-3">
-                  <Avatar name={searchQuery.data.name} emoji={searchQuery.data.avatar} size="h-10 w-10 text-lg" />
+                  <Avatar name={searchQuery.data.name} emoji={searchQuery.data.avatar} size="h-10 w-10 text-lg" userId={searchQuery.data.id} onOpenProfile={openProfile} />
                   <div className="flex-1">
                     <p className="font-round text-[12px] font-semibold">{searchQuery.data.name}</p>
                     <p className="text-[10px] font-medium opacity-60">
@@ -848,14 +915,32 @@ export default function PartnerPage() {
       {/* 今日散步榜完整榜单（前 20 名） */}
       <Modal
         open={rankingOpen}
-        title="🏆 今日散步榜 · 前 20 名"
+        title={`🏆 今日散步榜 · ${rankingTab === 'global' ? '全服' : '好友'} · 前 20 名`}
         typewriter={false}
         width={340}
         onClose={() => setRankingOpen(false)}
         footer={<Button block onClick={() => setRankingOpen(false)}>关闭</Button>}
       >
-        {topRanking.length > 0 ? (
-          <div className="max-h-[60vh] space-y-2 overflow-y-auto no-scrollbar">
+        {/* 榜单内 Tab 切换 */}
+        <div className="mb-3 flex gap-1.5">
+          {([['global', '全服'], ['friends', '好友']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setRankingTab(key)}
+              className={`rounded-full px-3 py-1 text-[10px] font-semibold transition-colors ${
+                rankingTab === key
+                  ? 'bg-[#3b3b3e] text-white'
+                  : 'bg-white/70 text-[#3b3b3e]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {rankingTab === 'global' && globalRankingQuery.isLoading ? (
+          <p className="py-8 text-center text-[12px] font-medium opacity-60">全服榜加载中…</p>
+        ) : topRanking.length > 0 ? (
+          <div className="max-h-[55vh] space-y-2 overflow-y-auto no-scrollbar">
             {topRanking.map((r, i) => (
               <div
                 key={r.id}
@@ -867,7 +952,7 @@ export default function PartnerPage() {
                   {i < 3 ? MEDALS[i] : <span className="font-round text-[11px] font-semibold opacity-50">{i + 1}</span>}
                 </span>
                 <span className={`shrink-0 rounded-full ${r.isMe ? 'ring-2 ring-[#8ac68a]' : ''}`}>
-                  <Avatar name={r.name} emoji={r.avatar} size="h-9 w-9 text-base" />
+                  <Avatar name={r.name} emoji={r.avatar} size="h-9 w-9 text-base" userId={r.id} onOpenProfile={(id) => { setRankingOpen(false); openProfile(id); }} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-round text-[12px] font-semibold">
@@ -886,6 +971,15 @@ export default function PartnerPage() {
           </div>
         ) : (
           <p className="py-8 text-center text-[12px] font-medium opacity-60">还没有排名数据</p>
+        )}
+        {/* 全服榜底部：我的排名 */}
+        {rankingTab === 'global' && globalMyRank !== null && (
+          <div className="mt-3 flex items-center justify-between rounded-2xl bg-[#eef4e8] px-4 py-2.5 ring-1 ring-[#8ac68a]">
+            <p className="font-round text-[11px] font-semibold text-[#6b8a5b]">我的排名</p>
+            <p className="font-round text-[14px] font-bold text-[#3b3b3e]">
+              第 {globalMyRank} 名 <span className="text-[10px] font-medium opacity-60">/ {globalTotalUsers} 人</span>
+            </p>
+          </div>
         )}
       </Modal>
 
@@ -993,7 +1087,7 @@ export default function PartnerPage() {
               )}
               {(commentsQuery.data ?? []).map((cm) => (
                 <motion.div key={cm.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex items-start gap-2.5">
-                  <Avatar name={cm.authorName} emoji={cm.authorAvatar} />
+                  <Avatar name={cm.authorName} emoji={cm.authorAvatar} userId={cm.userId} onOpenProfile={openProfile} />
                   <div className="rounded-2xl rounded-tl-sm bg-white/70 px-3 py-2">
                     <p className="font-round text-[11px] font-semibold">{cm.authorName}</p>
                     <p className="text-[12px] font-medium opacity-85">{cm.text}</p>

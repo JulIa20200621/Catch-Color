@@ -31,4 +31,47 @@ export const prefsRouter = createRouter({
         .where(eq(users.id, ctx.user.id));
       return { ok: true };
     }),
+
+  /** 设置是否展示「也在散步的人」板块 */
+  setShowWalkers: authedQuery
+    .input(z.object({ show: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      await getDb()
+        .update(users)
+        .set({ showWalkers: input.show })
+        .where(eq(users.id, ctx.user.id));
+      return { ok: true, show: input.show };
+    }),
+
+  /** 设置排行榜默认展示类别 */
+  setDefaultRanking: authedQuery
+    .input(z.object({ type: z.enum(["friends", "global"]) }))
+    .mutation(async ({ ctx, input }) => {
+      await getDb()
+        .update(users)
+        .set({ defaultRanking: input.type })
+        .where(eq(users.id, ctx.user.id));
+      return { ok: true, type: input.type };
+    }),
+
+  /** 设置个人主页隐私项（控制他人查看我的主页时可见的内容） */
+  setProfilePrivacy: authedQuery
+    .input(
+      z.object({
+        field: z.enum([
+          "profileShowStats",
+          "profileShowPalette",
+          "profileShowPhotos",
+          "profileShowMood",
+        ]),
+        show: z.boolean(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      await getDb()
+        .update(users)
+        .set({ [input.field]: input.show })
+        .where(eq(users.id, ctx.user.id));
+      return { ok: true, field: input.field, show: input.show };
+    }),
 });

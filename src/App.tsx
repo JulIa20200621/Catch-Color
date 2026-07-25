@@ -10,6 +10,7 @@ import DiaryPage from '@/pages/DiaryPage';
 import PartnerPage from '@/pages/PartnerPage';
 import ProfilePage from '@/pages/ProfilePage';
 import InstallPrompt from '@/components/InstallPrompt';
+import { ProfileModalProvider } from '@/providers/ProfileModalProvider';
 import { useAuth } from '@/hooks/useAuth';
 
 const PAGES: Record<TabKey, React.ComponentType> = {
@@ -47,7 +48,7 @@ export default function App() {
             <LoginPage />
           </div>
         ) : (
-          <>
+          <ProfileModalProvider>
             <div className="relative h-full">
               <AnimatePresence mode="wait">
                 <motion.div
@@ -64,7 +65,7 @@ export default function App() {
             </div>
             <BottomNavigation active={tab} onChange={setTab} />
             <InstallPrompt />
-          </>
+          </ProfileModalProvider>
         )}
       </Cursor>
     </div>

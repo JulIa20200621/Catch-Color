@@ -9,6 +9,7 @@ import { diariesRouter } from "./diaries-router";
 import { friendsRouter } from "./friends-router";
 import { photosRouter } from "./photos-router";
 import { prefsRouter } from "./prefs-router";
+import { profileRouter } from "./profile-router";
 import { trackRouter } from "./track-router";
 import { createRouter, publicQuery } from "./middleware";
 
@@ -22,6 +23,7 @@ export const appRouter = createRouter({
   bingo: bingoRouter,
   friends: friendsRouter,
   prefs: prefsRouter,
+  profile: profileRouter,
   battle: battleRouter,
   ball: ballRouter,
   event: eventRouter,

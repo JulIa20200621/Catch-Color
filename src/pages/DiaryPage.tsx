@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, ChevronDown, Pencil, Trash2, Check, X } from 'lucide-react';
+import { ChevronDown, Pencil, Trash2, Check, X } from 'lucide-react';
 import { Card, Button, Notification } from 'animal-island-ui';
 import PhotoThumb from '@/components/PhotoThumb';
 import type { EnrichedPhoto } from '@/data/photos';
@@ -119,9 +119,6 @@ export default function DiaryPage() {
     return new Set(photos.filter((p) => p.date.startsWith(prefix)).map((p) => p.date)).size;
   }, [photos, selM]);
 
-  const shiftWeek = (delta: number) =>
-    setSelected((d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + delta * 7));
-
   const jumpMonth = (value: string) => {
     const opt = monthOptions.find((o) => o.value === value);
     if (!opt) return;
@@ -216,7 +213,7 @@ export default function DiaryPage() {
 
   return (
     <div className="h-full overflow-y-auto px-5 pb-24 pt-2 no-scrollbar">
-      {/* 折叠式迷你月历 */}
+      {/* 日期指示器：默认一行，向下展开完整月历 */}
       <Card>
         <div className="flex items-center justify-between gap-2">
           {/* 月份下拉 */}
@@ -237,44 +234,14 @@ export default function DiaryPage() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            {/* 折叠态才显示周切换；展开态用月份导航 */}
-            {!calendarExpanded && (
-              <>
-                <motion.button
-                  whileTap={{ scale: 0.85 }}
-                  onClick={() => shiftWeek(-1)}
-                  className="flex h-7 w-7 items-center justify-center rounded-full border border-[#e8e2ce] bg-[#fdfbf2] text-[#3b3b3e]"
-                  aria-label="上一周"
-                >
-                  <ChevronLeft size={13} />
-                </motion.button>
-                <motion.button
-                  whileTap={{ scale: 0.85 }}
-                  onClick={() => setSelected(today0())}
-                  className="rounded-full border border-[#e8e2ce] bg-[#fdfbf2] px-2.5 py-1 text-[10px] font-semibold text-[#3b3b3e]"
-                >
-                  今天
-                </motion.button>
-                <motion.button
-                  whileTap={{ scale: 0.85 }}
-                  onClick={() => shiftWeek(1)}
-                  className="flex h-7 w-7 items-center justify-center rounded-full border border-[#e8e2ce] bg-[#fdfbf2] text-[#3b3b3e]"
-                  aria-label="下一周"
-                >
-                  <ChevronRight size={13} />
-                </motion.button>
-              </>
-            )}
-            {calendarExpanded && (
-              <motion.button
-                whileTap={{ scale: 0.85 }}
-                onClick={() => setSelected(today0())}
-                className="rounded-full border border-[#e8e2ce] bg-[#fdfbf2] px-2.5 py-1 text-[10px] font-semibold text-[#3b3b3e]"
-              >
-                今天
-              </motion.button>
-            )}
-            {/* 展开/折叠切换 */}
+            <motion.button
+              whileTap={{ scale: 0.85 }}
+              onClick={() => setSelected(today0())}
+              className="rounded-full border border-[#e8e2ce] bg-[#fdfbf2] px-2.5 py-1 text-[10px] font-semibold text-[#3b3b3e]"
+            >
+              今天
+            </motion.button>
+            {/* 展开/折叠 */}
             <motion.button
               whileTap={{ scale: 0.85 }}
               onClick={() => setCalendarExpanded((v) => !v)}
@@ -295,37 +262,23 @@ export default function DiaryPage() {
           ))}
         </div>
 
-        {/* 日期格：折叠态一行 7 天，展开态 6 行 */}
-        <motion.div
-          layout
-          className="mt-1 grid grid-cols-7 text-center"
-        >
-          <AnimatePresence initial={false} mode="wait">
-            {calendarExpanded ? (
-              <motion.div
-                key="expanded"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.22 }}
-                className="col-span-7 grid grid-cols-7"
-              >
-                {monthGrid.map(renderDayCell)}
-              </motion.div>
-            ) : (
-              <motion.div
-                key="collapsed"
-                initial={{ height: 'auto', opacity: 1 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="col-span-7 grid grid-cols-7"
-              >
-                {week.map(renderDayCell)}
-              </motion.div>
-            )}
+        {/* 日期格：折叠态一行（当前周），展开态完整月历，向下展开动画 */}
+        <div className="mt-1 overflow-hidden">
+          <AnimatePresence initial={false} mode="popLayout">
+            <motion.div
+              key={calendarExpanded ? 'month' : 'week'}
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
+              className="overflow-hidden"
+            >
+              <div className="grid grid-cols-7 text-center">
+                {(calendarExpanded ? monthGrid : week).map(renderDayCell)}
+              </div>
+            </motion.div>
           </AnimatePresence>
-        </motion.div>
+        </div>
 
         <p className="mt-2 text-center font-round text-[10px] font-medium opacity-60">
           本月 {monthPhotoDays} 天有颜色足迹

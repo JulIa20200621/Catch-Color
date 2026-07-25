@@ -135,7 +135,6 @@ export default function TrashCenter({
         <div className="mb-3 rounded-xl bg-[#fdf6ec] px-3 py-2">
           <p className="text-[10px] font-medium leading-relaxed text-[#9a7b3a]">
             🗑️ 删除的照片会在这里保留 <b>7 天</b>，之后将无法恢复。
-            清空回收站后照片也不再显示，但数据会保留备案。
           </p>
         </div>
 
