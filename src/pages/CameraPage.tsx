@@ -296,12 +296,12 @@ export default function CameraPage() {
         </div>
       )}
 
-      {/* 取景器：全宽无留白（有相机权限时为真实画面） */}
+      {/* 取景器：容器固定为相机 3:4 原生比例，完整画幅显示时不再产生上下留白 */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5 }}
-        className="relative mt-3 flex-1 overflow-hidden"
+        className="relative mt-3 aspect-[3/4] w-full shrink-0 overflow-hidden"
         style={{ background: `linear-gradient(170deg, #f4f4f2 0%, ${color.soft} 160%)` }}
       >
         {/* 真实相机画面（前置镜头做镜像） */}

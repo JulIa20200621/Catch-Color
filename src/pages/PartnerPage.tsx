@@ -970,6 +970,7 @@ export default function PartnerPage() {
         title="分享今天的小颜色"
         typewriter={false}
         width={320}
+        className="publish-modal"
         onClose={() => setPublishOpen(false)}
         footer={
           <Button type="primary" block onClick={publish}>发布</Button>

@@ -133,6 +133,13 @@
   min-width: 0;
 }
 
+/* 三个业务弹窗：标题轻微右移，避免贴近左侧装饰边缘 */
+.friend-add-modal [class*='animal-title'],
+.ranking-modal [class*='animal-title'],
+.publish-modal [class*='animal-title'] {
+  transform: translateX(4px);
+}
+
 /* 排行榜标题层级弱化，前 20 名说明由内容区的小字承载 */
 .ranking-modal [class*='animal-title'] {
   font-size: 22px !important;
