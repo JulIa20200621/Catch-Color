@@ -191,9 +191,9 @@ export default function ProfilePage() {
                 <p className="font-round text-[13px] font-semibold">今天散步后，心情怎么样？</p>
                 <button
                   onClick={() => setMoodHistoryOpen(true)}
-                  className="flex items-center gap-0.5 font-round text-[10px] font-semibold text-[#5b8ec4]"
+                  className="flex items-center gap-1 font-round text-[10px] font-semibold text-[#2d6f9f]"
                 >
-                  <History size={11} /> 轨迹
+                  <History size={11} /> 心情晴雨表
                 </button>
               </div>
               <div className="mt-3 flex justify-between">

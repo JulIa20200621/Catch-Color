@@ -785,10 +785,11 @@ export default function PartnerPage() {
         title="添加好友"
         typewriter={false}
         width={350}
+        className="friend-add-modal"
         onClose={() => setAddOpen(false)}
         footer={<Button block onClick={() => setAddOpen(false)}>完成</Button>}
       >
-        <div className="space-y-4">
+        <div className="w-full space-y-4 overflow-x-hidden">
           {/* 收到的好友申请 */}
           {incoming.length > 0 && (
             <div className="space-y-2.5 rounded-2xl bg-[#fdf3e0] p-3">
@@ -893,12 +894,14 @@ export default function PartnerPage() {
       {/* 今日散步榜完整榜单（前 20 名） */}
       <Modal
         open={rankingOpen}
-        title={`🏆 今日散步榜 · ${rankingTab === 'global' ? '全服' : '好友'} · 前 20 名`}
+        title="今日散步榜"
         typewriter={false}
         width={350}
+        className="ranking-modal"
         onClose={() => setRankingOpen(false)}
         footer={<Button block onClick={() => setRankingOpen(false)}>关闭</Button>}
       >
+        <p className="mb-2 text-[10px] font-medium text-[#9d9da2]">仅展示前 20 名</p>
         {/* 榜单内 Tab 切换 */}
         <div className="mb-3 flex gap-1.5">
           {([['global', '全服'], ['friends', '好友']] as const).map(([key, label]) => (

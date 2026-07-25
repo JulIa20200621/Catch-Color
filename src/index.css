@@ -118,3 +118,22 @@
 [class*='animal-body'] {
   align-items: stretch !important;
 }
+
+/* 好友弹窗：内容始终跟随可用宽度，并隐藏 Modal body 的系统滚动条 */
+.friend-add-modal [class*='animal-body'] {
+  min-width: 0;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+.friend-add-modal [class*='animal-body']::-webkit-scrollbar {
+  display: none;
+}
+.friend-add-modal [class*='animal-body'] > * {
+  width: 100%;
+  min-width: 0;
+}
+
+/* 排行榜标题层级弱化，前 20 名说明由内容区的小字承载 */
+.ranking-modal [class*='animal-title'] {
+  font-size: 22px !important;
+}

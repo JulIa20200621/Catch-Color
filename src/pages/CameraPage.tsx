@@ -310,7 +310,7 @@ export default function CameraPage() {
           autoPlay
           playsInline
           muted
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
+          className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ${
             cam.ready ? 'opacity-100' : 'opacity-0'
           }`}
           style={{
