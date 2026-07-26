@@ -28,8 +28,10 @@ export function useAuth(options?: UseAuthOptions) {
 
   const logoutMutation = trpc.auth.logout.useMutation({
     onSuccess: async () => {
+      // logout 后不能继续保留旧的 me 缓存，否则 App 仍会把用户判定为已登录。
+      utils.auth.me.setData(undefined, null as never);
       await utils.invalidate();
-      navigate(redirectPath);
+      navigate(redirectPath, { replace: true });
     },
   });
 

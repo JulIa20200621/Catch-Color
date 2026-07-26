@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Settings, ChevronRight, History, Trash2, UserRound, Camera, UsersRound, ShieldCheck, Database } from 'lucide-react';
 import { Card, Title, Drawer, Switch, Button, Input, Notification, Divider } from 'animal-island-ui';
@@ -513,45 +514,48 @@ export default function ProfilePage() {
         </div>
       </Drawer>
 
-      <AnimatePresence>
-        {logoutConfirmOpen && (
-          <motion.div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/35 px-7"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setLogoutConfirmOpen(false)}
-          >
+      {createPortal(
+        <AnimatePresence>
+          {logoutConfirmOpen && (
             <motion.div
-              className="w-full max-w-[300px] rounded-3xl bg-[#fcfbf5] p-6 text-center shadow-2xl"
-              initial={{ scale: 0.94, y: 12 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.94, y: 12 }}
-              onClick={(event) => event.stopPropagation()}
+              className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/35 px-7"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setLogoutConfirmOpen(false)}
             >
-              <h3 className="font-round text-[17px] font-semibold text-[#3b3b3e]">确认退出登录？</h3>
-              <p className="mt-2 text-[12px] leading-5 text-[#85858b]">退出后将回到登录页面。你的照片、色盘和散步记录会保留在账号中。</p>
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                <Button block onClick={() => setLogoutConfirmOpen(false)}>取消</Button>
-                <Button
-                  block
-                  className="bg-[#d65f5f] text-white hover:bg-[#c85252]"
-                  onClick={async () => {
-                    setLogoutConfirmOpen(false);
-                    try {
-                      await logout();
-                    } catch {
-                      Notification.error({ message: '退出失败，请检查网络后重试', position: 'top' });
-                    }
-                  }}
-                >
-                  退出登录
-                </Button>
-              </div>
+              <motion.div
+                className="w-full max-w-[300px] rounded-3xl bg-[#fcfbf5] p-6 text-center shadow-2xl"
+                initial={{ scale: 0.94, y: 12 }}
+                animate={{ scale: 1, y: 0 }}
+                exit={{ scale: 0.94, y: 12 }}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <h3 className="font-round text-[17px] font-semibold text-[#3b3b3e]">确认退出登录？</h3>
+                <p className="mt-2 text-[12px] leading-5 text-[#85858b]">退出后将回到登录页面。你的照片、色盘和散步记录会保留在账号中。</p>
+                <div className="mt-6 grid grid-cols-2 gap-3">
+                  <Button block onClick={() => setLogoutConfirmOpen(false)}>取消</Button>
+                  <Button
+                    block
+                    className="bg-[#d65f5f] text-white hover:bg-[#c85252]"
+                    onClick={async () => {
+                      setLogoutConfirmOpen(false);
+                      try {
+                        await logout();
+                      } catch {
+                        Notification.error({ message: '退出失败，请检查网络后重试', position: 'top' });
+                      }
+                    }}
+                  >
+                    退出登录
+                  </Button>
+                </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
 
       {/* 回收站（恢复中心） */}
       <TrashCenter open={trashOpen} onClose={() => setTrashOpen(false)} />
