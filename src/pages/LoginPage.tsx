@@ -16,15 +16,36 @@ const tabCls = (active: boolean) =>
     active ? 'text-[#3b3b3e]' : 'text-[#bbb]'
   }`;
 
+const REGISTER_DRAFT_KEY = 'color-catch-register-draft';
+type RegisterDraft = { email: string; code: string; name: string; cooldownUntil: number };
+const readRegisterDraft = (): RegisterDraft => {
+  try {
+    const saved = localStorage.getItem(REGISTER_DRAFT_KEY);
+    if (!saved) return { email: '', code: '', name: '', cooldownUntil: 0 };
+    return { email: '', code: '', name: '', cooldownUntil: 0, ...JSON.parse(saved) };
+  } catch {
+    return { email: '', code: '', name: '', cooldownUntil: 0 };
+  }
+};
+
 export default function LoginPage() {
-  const [mode, setMode] = useState<Mode>('login');
+  const draft = readRegisterDraft();
+  const [mode, setMode] = useState<Mode>(draft.email || draft.code || draft.name ? 'register' : 'login');
   const [loginMethod, setLoginMethod] = useState<LoginMethod>('password');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(draft.email);
   const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [cooldown, setCooldown] = useState(0);
+  const [code, setCode] = useState(draft.code);
+  const [name, setName] = useState(draft.name);
+  const [cooldown, setCooldown] = useState(() => Math.max(0, Math.ceil((draft.cooldownUntil - Date.now()) / 1000)));
   const utils = trpc.useUtils();
+
+  // 注册过程会在 APK 从后台恢复、甚至 WebView 被重建时复原；密码不写入本地。
+  useEffect(() => {
+    if (mode !== 'register') return;
+    localStorage.setItem(REGISTER_DRAFT_KEY, JSON.stringify({
+      email, code, name, cooldownUntil: cooldown > 0 ? Date.now() + cooldown * 1000 : 0,
+    }));
+  }, [mode, email, code, name, cooldown]);
 
   // 验证码发送倒计时
   useEffect(() => {
@@ -34,6 +55,7 @@ export default function LoginPage() {
   }, [cooldown]);
 
   const onAuthSuccess = async () => {
+    localStorage.removeItem(REGISTER_DRAFT_KEY);
     await utils.invalidate();
   };
 
@@ -132,7 +154,7 @@ export default function LoginPage() {
         <div className="mb-5 flex items-center gap-1 rounded-2xl bg-[#efefe8] p-1">
           <button
             type="button"
-            onClick={() => setMode('login')}
+            onClick={() => { localStorage.removeItem(REGISTER_DRAFT_KEY); setMode('login'); setCode(''); setName(''); setCooldown(0); }}
             className={tabCls(mode === 'login')}
           >
             登录
