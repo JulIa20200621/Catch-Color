@@ -87,6 +87,19 @@ export default function LoginPage() {
     sendCodeMutation.mutate({ email });
   };
 
+  const previewOnline = () => {
+    const previewEmail = 'test@qq.com';
+    const previewPassword = '123456';
+    localStorage.removeItem(REGISTER_DRAFT_KEY);
+    setMode('login');
+    setLoginMethod('password');
+    setEmail(previewEmail);
+    setPassword(previewPassword);
+    setCode('');
+    setName('');
+    loginMutation.mutate({ email: previewEmail, password: previewPassword });
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!email) return toast.error('请输入邮箱');
@@ -242,6 +255,15 @@ export default function LoginPage() {
         >
           {isLoading ? '请稍候…' : mode === 'register' ? '注册并登录' : '登录'}
         </motion.button>
+
+        <button
+          type="button"
+          onClick={previewOnline}
+          disabled={isLoading}
+          className="mt-3 text-center text-[12px] font-semibold text-[#7c81d8] disabled:opacity-40"
+        >
+          {loginMutation.isPending ? '正在进入在线预览…' : '免登录在线预览'}
+        </button>
 
         {/* 登录方式切换（仅登录模式） */}
         {mode === 'login' && (
