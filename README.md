@@ -23,7 +23,7 @@ Color Catch 是一款移动端优先的颜色收集养成应用：出门散步�
 
 | 层 | 技术 |
 | --- | --- |
-| 前端 | React 18 + TypeScript + Vite 7 + Tailwind CSS 3 + [animal-island-ui](https://www.npmjs.com/package/animal-island-ui) 组件库 |
+| 前端 | React 19 + TypeScript + Vite 7 + Tailwind CSS 3 + [animal-island-ui](https://www.npmjs.com/package/animal-island-ui) 组件库 |
 | 地图 | Leaflet（高德瓦片 + GCJ-02 坐标转换） |
 | 后端 | tRPC 11 + Hono + Node.js |
 | ORM / 数据库 | Drizzle ORM + MySQL |
@@ -107,9 +107,12 @@ npm start             # 生产模式运行 dist/boot.js
 
 ### Docker 部署
 
+镜像构建时需要一份 `production.env`（该文件不入库）：
+
 ```bash
+cp .env.example production.env   # 填入生产环境配置
 docker build -t color-catch .
-docker run -d --name color-catch -p 3000:3000 -v $(pwd)/production.env:/app/.env color-catch
+docker run -d --name color-catch -p 3000:3000 color-catch
 ```
 
 ## License
