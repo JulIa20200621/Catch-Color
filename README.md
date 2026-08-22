@@ -4,17 +4,7 @@
 
 **红墙绿瓦是底色，人间烟火是亮色。你只管走走停停，剩下的，交给颜色。**
 
-![Hackathon](https://img.shields.io/badge/Horizon%202026%20%E5%8C%97%E4%BA%AC%E7%AB%99-%E6%9C%80%E4%BD%B3%E4%BA%A7%E5%93%81%E5%A5%96-gold?style=flat-square\&logo=githubsponsors\&logoColor=gold)
-
-![React](https://img.shields.io/badge/React-19-61dafb?style=flat-square\&logo=react\&logoColor=white)
-
-
-
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square\&logo=typescript\&logoColor=white)
-
-![Vite](https://img.shields.io/badge/Vite-7-646cff?style=flat-square\&logo=vite\&logoColor=white)
-
-![License](https://img.shields.io/badge/License-%E5%AD%A6%E4%B9%A0%E4%BA%A4%E6%B5%81-green?style=flat-square)
+[![Horizon 2026](https://img.shields.io/badge/Horizon%202026-%E6%9C%80%E4%BD%B3%E4%BA%A7%E5%93%81%E5%A5%96-gold?style=flat-square)](https://xhslink.cn/o/9bgLC8FPTww) [![React](https://img.shields.io/badge/React-19-61dafb?style=flat-square\&logo=react\&logoColor=white)](https://react.dev) [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square\&logo=typescript\&logoColor=white)](https://www.typescriptlang.org) [![Vite](https://img.shields.io/badge/Vite-7-646cff?style=flat-square\&logo=vite\&logoColor=white)](https://vite.dev) [![License](https://img.shields.io/badge/License-%E5%AD%A6%E4%B9%A0%E4%BA%A4%E6%B5%81-green?style=flat-square)](#license)
 
 一款通过颜色探索和小动物收集，引导你进行城市漫步与情绪记录的轻量化生活陪伴 App。
 
@@ -29,7 +19,7 @@
 本项目由 **云航沐言** 团队在 **Horizon 2026 北京站黑客松**上打造，经过路演角逐，最终荣获 **最佳产品奖**。
 
 - 🎬 主办方获奖项目介绍：[小红书 · Horizon 2026 获奖项目](https://xhslink.cn/o/9bgLC8FPTww)
-- ✍️ 团队参赛复盘文章：[夏天属于黑客松 —— 微信公众号 · Better Cloud](https://mp.weixin.qq.com/s/yMmWaGR5XB9AeMibkzGANw)
+- ✍️ 团队参赛文章：[夏天属于黑客松 —— 微信公众号 · Better Cloud](https://mp.weixin.qq.com/s/yMmWaGR5XB9AeMibkzGANw)
 
 > 此程落幕，星光璀璨，愿更好。Keep pursuing better.
 
